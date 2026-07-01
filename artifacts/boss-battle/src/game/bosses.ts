@@ -150,14 +150,21 @@ export const sandworm: BossDefinition = {
       attacks: [
         {
           name: "sandStorm",
-          duration: 80, cooldown: 60, lastUsed: -999,
+          duration: 80, cooldown: 80, lastUsed: -999,
           execute(boss, player, projectiles) {
-            for (let i = 0; i < 8; i++) {
-              setTimeout(() => {
-                aimAtPlayer(boss.pos.x, boss.pos.y, player, 6 + Math.random() * 2, 10, "#f97316", 8, "sand", projectiles);
-              }, i * 80);
-              aimAtPlayer(boss.pos.x, boss.pos.y, player, 5, 8, "#fbbf24", 6, "sand", projectiles);
+            for (let i = 0; i < 6; i++) {
+              aimAtPlayer(boss.pos.x, boss.pos.y, player, 5 + i * 0.4, 8, "#f97316", 8, "sand", projectiles);
             }
+          },
+        },
+        {
+          name: "groundSlam",
+          duration: 340, cooldown: 220, lastUsed: -999,
+          execute(boss) {
+            boss.state.slamming = true;
+            boss.state.slamPhase = "center";
+            boss.state.slamTimer = 0;
+            boss.state.shockwave = null;
           },
         },
         {
@@ -177,91 +184,127 @@ export const sandworm: BossDefinition = {
 // ─────────────────────────────────────────────
 // THE DRAGON TYRANT
 // ─────────────────────────────────────────────
+function drawDragonHead(
+  ctx: CanvasRenderingContext2D,
+  hx: number, hy: number,
+  phase: { color: string; glowColor: string },
+  frame: number,
+  breathActive: boolean,
+  scale = 1.0,
+) {
+  ctx.save();
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 18 * scale;
+
+  // Head
+  ctx.fillStyle = phase.color;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy, 22 * scale, 18 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Horns
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 3 * scale;
+  ctx.beginPath();
+  ctx.moveTo(hx - 9 * scale, hy - 18 * scale);
+  ctx.lineTo(hx - 17 * scale, hy - 38 * scale);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(hx + 9 * scale, hy - 18 * scale);
+  ctx.lineTo(hx + 17 * scale, hy - 38 * scale);
+  ctx.stroke();
+
+  // Eyes
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.ellipse(hx - 8 * scale, hy - 5 * scale, 5 * scale, 5 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(hx + 8 * scale, hy - 5 * scale, 5 * scale, 5 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#7f1d1d";
+  ctx.beginPath();
+  ctx.ellipse(hx - 8 * scale, hy - 5 * scale, 2 * scale, 4 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(hx + 8 * scale, hy - 5 * scale, 2 * scale, 4 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fire breath stream when attacking
+  if (breathActive) {
+    const breathLen = 80 + Math.sin(frame * 0.3) * 20;
+    const breathDir = hx < 500 ? -1 : 1; // away from center
+    const breathGrad = ctx.createLinearGradient(hx, hy, hx + breathDir * breathLen, hy + 10);
+    breathGrad.addColorStop(0, "#fef08a");
+    breathGrad.addColorStop(0.5, "#f97316");
+    breathGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = breathGrad;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy + 5);
+    ctx.lineTo(hx + breathDir * breathLen, hy + 18);
+    ctx.lineTo(hx + breathDir * breathLen, hy - 6);
+    ctx.lineTo(hx, hy - 5);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+}
+
 const dragonDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
   const { pos, def } = boss;
   const phase = def.phases[boss.phase];
   const wingFlap = Math.sin(frame * 0.15) * 25;
+  const cx = pos.x + def.w / 2;
+  const breathActive = boss.currentAttack === "tripleFireBreath" || boss.currentAttack === "fireBreath";
   ctx.save();
   ctx.shadowColor = phase.glowColor;
   ctx.shadowBlur = 22;
 
   // Wings
   ctx.fillStyle = phase.color + "bb";
-  // Left wing
   ctx.beginPath();
   ctx.moveTo(pos.x + 10, pos.y + 10);
-  ctx.bezierCurveTo(pos.x - 60, pos.y - 30 + wingFlap, pos.x - 90, pos.y + 40, pos.x - 30, pos.y + 60);
+  ctx.bezierCurveTo(pos.x - 70, pos.y - 30 + wingFlap, pos.x - 100, pos.y + 40, pos.x - 35, pos.y + 60);
   ctx.bezierCurveTo(pos.x - 10, pos.y + 40, pos.x, pos.y + 30, pos.x + 10, pos.y + 10);
   ctx.fill();
-  // Right wing
   ctx.beginPath();
-  ctx.moveTo(pos.x + boss.def.w - 10, pos.y + 10);
-  ctx.bezierCurveTo(pos.x + boss.def.w + 60, pos.y - 30 + wingFlap, pos.x + boss.def.w + 90, pos.y + 40, pos.x + boss.def.w + 30, pos.y + 60);
-  ctx.bezierCurveTo(pos.x + boss.def.w + 10, pos.y + 40, pos.x + boss.def.w, pos.y + 30, pos.x + boss.def.w - 10, pos.y + 10);
+  ctx.moveTo(pos.x + def.w - 10, pos.y + 10);
+  ctx.bezierCurveTo(pos.x + def.w + 70, pos.y - 30 + wingFlap, pos.x + def.w + 100, pos.y + 40, pos.x + def.w + 35, pos.y + 60);
+  ctx.bezierCurveTo(pos.x + def.w + 10, pos.y + 40, pos.x + def.w, pos.y + 30, pos.x + def.w - 10, pos.y + 10);
   ctx.fill();
 
   // Body
-  const bGrad = ctx.createRadialGradient(pos.x + boss.def.w / 2, pos.y + boss.def.h / 2, 0, pos.x + boss.def.w / 2, pos.y + boss.def.h / 2, 70);
+  const bGrad = ctx.createRadialGradient(cx, pos.y + def.h / 2, 0, cx, pos.y + def.h / 2, 70);
   bGrad.addColorStop(0, phase.glowColor + "cc");
   bGrad.addColorStop(1, phase.color);
   ctx.fillStyle = bGrad;
   ctx.beginPath();
-  ctx.ellipse(pos.x + boss.def.w / 2, pos.y + boss.def.h / 2, boss.def.w / 2, boss.def.h / 2, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, pos.y + def.h / 2, def.w / 2, def.h / 2, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Belly scales
   ctx.fillStyle = "rgba(255,200,100,0.25)";
   for (let i = 0; i < 4; i++) {
     ctx.beginPath();
-    ctx.ellipse(pos.x + boss.def.w / 2, pos.y + 35 + i * 12, 14 - i * 2, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, pos.y + 35 + i * 12, 14 - i * 2, 6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Head
-  ctx.fillStyle = phase.color;
+  // Neck connectors to side heads
+  ctx.strokeStyle = phase.color;
+  ctx.lineWidth = 12;
   ctx.beginPath();
-  ctx.ellipse(pos.x + boss.def.w / 2, pos.y - 10, 28, 24, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Horns
-  ctx.strokeStyle = "#fbbf24";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(pos.x + boss.def.w / 2 - 12, pos.y - 26);
-  ctx.lineTo(pos.x + boss.def.w / 2 - 22, pos.y - 52);
+  ctx.moveTo(cx - 12, pos.y + 10);
+  ctx.quadraticCurveTo(cx - 40, pos.y - 20, cx - 52, pos.y - 10);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(pos.x + boss.def.w / 2 + 12, pos.y - 26);
-  ctx.lineTo(pos.x + boss.def.w / 2 + 22, pos.y - 52);
+  ctx.moveTo(cx + 12, pos.y + 10);
+  ctx.quadraticCurveTo(cx + 40, pos.y - 20, cx + 52, pos.y - 10);
   ctx.stroke();
-  // Eyes
-  ctx.fillStyle = "#fef08a";
-  ctx.beginPath();
-  ctx.ellipse(pos.x + boss.def.w / 2 - 10, pos.y - 14, 7, 7, 0, 0, Math.PI * 2);
-  ctx.ellipse(pos.x + boss.def.w / 2 + 10, pos.y - 14, 7, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Pupils
-  ctx.fillStyle = "#7f1d1d";
-  ctx.beginPath();
-  ctx.ellipse(pos.x + boss.def.w / 2 - 10, pos.y - 14, 3, 5, 0, 0, Math.PI * 2);
-  ctx.ellipse(pos.x + boss.def.w / 2 + 10, pos.y - 14, 3, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
 
-  // Fire breath indicator
-  if (boss.currentAttack === "fireBreath") {
-    const breathLen = boss.attackTimer * 3;
-    const breathGrad = ctx.createLinearGradient(pos.x, pos.y, pos.x - breathLen, pos.y + 20);
-    breathGrad.addColorStop(0, "#fef08a");
-    breathGrad.addColorStop(0.5, "#f97316");
-    breathGrad.addColorStop(1, "transparent");
-    ctx.fillStyle = breathGrad;
-    ctx.globalAlpha = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(pos.x, pos.y + 10);
-    ctx.lineTo(pos.x - breathLen, pos.y + 30);
-    ctx.lineTo(pos.x - breathLen, pos.y + 10);
-    ctx.lineTo(pos.x, pos.y - 5);
-    ctx.fill();
-  }
+  // Three heads: left, center, right
+  const headScale = boss.phase >= 1 ? 1.0 : 0.85; // side heads slightly smaller in phase 1
+  drawDragonHead(ctx, cx - 52, pos.y - 10, phase, frame, breathActive && boss.phase >= 1, headScale * 0.85);
+  drawDragonHead(ctx, cx, pos.y - 10, phase, frame, breathActive, 1.0);
+  drawDragonHead(ctx, cx + 52, pos.y - 10, phase, frame, breathActive && boss.phase >= 1, headScale * 0.85);
 
   ctx.restore();
 };
@@ -310,6 +353,27 @@ export const dragonTyrant: BossDefinition = {
       speed: 2.6,
       attacks: [
         {
+          name: "tripleFireBreath",
+          duration: 130, cooldown: 90, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            const cx = boss.pos.x + boss.def.w / 2;
+            const headOffsets = [-52, 0, 52];
+            for (const offset of headOffsets) {
+              const hx = cx + offset;
+              const hy = boss.pos.y - 10;
+              const dir = player.pos.x < boss.pos.x ? -1 : 1;
+              for (let j = 0; j < 4; j++) {
+                projectiles.push({
+                  id: pid(),
+                  pos: { x: hx, y: hy },
+                  vel: { x: dir * (7 + j * 0.5), y: (j - 1.5) * 1.2 },
+                  radius: 10, damage: 10, color: "#f97316", fromBoss: true, life: 180, type: "fire",
+                });
+              }
+            }
+          },
+        },
+        {
           name: "infernoRain",
           duration: 120, cooldown: 70, lastUsed: -999,
           execute(boss, _player, projectiles) {
@@ -326,9 +390,9 @@ export const dragonTyrant: BossDefinition = {
         {
           name: "dragonRoar",
           duration: 60, cooldown: 100, lastUsed: -999,
-          execute(boss, player, projectiles) {
-            for (let i = 0; i < 12; i++) {
-              const angle = (i / 12) * Math.PI * 2;
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 14; i++) {
+              const angle = (i / 14) * Math.PI * 2;
               projectiles.push({
                 id: pid(),
                 pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
@@ -459,7 +523,7 @@ export const shadowGolem: BossDefinition = {
       attacks: [
         {
           name: "shadowRain",
-          duration: 100, cooldown: 60, lastUsed: -999,
+          duration: 100, cooldown: 70, lastUsed: -999,
           execute(boss, _player, projectiles) {
             for (let i = 0; i < 8; i++) {
               projectiles.push({
@@ -473,11 +537,20 @@ export const shadowGolem: BossDefinition = {
         },
         {
           name: "teleportStrike",
-          duration: 40, cooldown: 90, lastUsed: -999,
+          duration: 40, cooldown: 100, lastUsed: -999,
           execute(boss, player, projectiles) {
             boss.state.teleporting = true;
             boss.state.teleportTarget = { x: player.pos.x + 100, y: player.pos.y - 50 };
             spreadShot(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, 6, 0.45, 7, 13, "#a78bfa", 8, "normal", projectiles);
+          },
+        },
+        {
+          name: "voidExplosion",
+          duration: 500, cooldown: 280, lastUsed: -999,
+          execute(boss) {
+            boss.state.doingVoidBurst = true;
+            boss.state.voidBurstPhase = "center";
+            boss.state.voidBurstTimer = 0;
           },
         },
       ],

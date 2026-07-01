@@ -299,6 +299,101 @@ export function drawHUD(
   ctx.restore();
 }
 
+export interface ShockwaveState {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+}
+
+export function drawShockwave(ctx: CanvasRenderingContext2D, sw: ShockwaveState) {
+  const progress = sw.radius / sw.maxRadius;
+  const alpha = (1 - progress) * 0.85;
+  const ringW = 12 * (1 - progress) + 2;
+  ctx.save();
+  ctx.shadowColor = "#fbbf24";
+  ctx.shadowBlur = 22;
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = ringW;
+  ctx.globalAlpha = alpha;
+  // Ellipse to simulate perspective ring on ground
+  ctx.beginPath();
+  ctx.ellipse(sw.x, sw.y, sw.radius, sw.radius * 0.28, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Inner bright ring
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = ringW * 0.35;
+  ctx.globalAlpha = alpha * 0.5;
+  ctx.beginPath();
+  ctx.ellipse(sw.x, sw.y, sw.radius * 0.88, sw.radius * 0.88 * 0.28, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Danger warning fill
+  ctx.globalAlpha = alpha * 0.12;
+  ctx.fillStyle = "#fbbf24";
+  ctx.beginPath();
+  ctx.ellipse(sw.x, sw.y, sw.radius, sw.radius * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawGlowingFloor(ctx: CanvasRenderingContext2D, intensity: number, frame: number) {
+  const pulse = 0.65 + Math.sin(frame * 0.1) * 0.35;
+  ctx.save();
+  // Glow band at floor level
+  const grad = ctx.createLinearGradient(0, FLOOR_Y - 28, 0, CANVAS_H);
+  grad.addColorStop(0, `rgba(129,140,248,${intensity * pulse * 0.7})`);
+  grad.addColorStop(0.25, `rgba(79,70,229,${intensity * pulse * 0.5})`);
+  grad.addColorStop(1, `rgba(30,27,75,0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, FLOOR_Y - 28, CANVAS_W, CANVAS_H - FLOOR_Y + 28);
+  // Crackling energy lines
+  ctx.globalAlpha = intensity * pulse * 0.5;
+  for (let i = 0; i < 12; i++) {
+    const lx = ((i / 12) * CANVAS_W + Math.sin(frame * 0.07 + i * 2.3) * 40 + CANVAS_W) % CANVAS_W;
+    const crackH = 15 + Math.sin(frame * 0.15 + i) * 10;
+    ctx.strokeStyle = i % 2 === 0 ? "#818cf8" : "#a78bfa";
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = "#818cf8";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(lx, FLOOR_Y);
+    ctx.lineTo(lx + Math.sin(frame * 0.2 + i) * 8, FLOOR_Y - crackH);
+    ctx.stroke();
+  }
+  // Pulsing floor line
+  ctx.globalAlpha = intensity * pulse * 0.9;
+  ctx.strokeStyle = "#818cf8";
+  ctx.lineWidth = 3;
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.moveTo(0, FLOOR_Y);
+  ctx.lineTo(CANVAS_W, FLOOR_Y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawSlamWarning(ctx: CanvasRenderingContext2D, cx: number, intensity: number) {
+  // Ground crack warning before slam lands
+  ctx.save();
+  ctx.globalAlpha = intensity;
+  ctx.strokeStyle = "#f97316";
+  ctx.lineWidth = 3;
+  ctx.shadowColor = "#fbbf24";
+  ctx.shadowBlur = 14;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(cx - 40, FLOOR_Y - 2);
+  ctx.lineTo(cx + 40, FLOOR_Y - 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#fbbf24";
+  ctx.globalAlpha = intensity * 0.4;
+  ctx.beginPath();
+  ctx.ellipse(cx, FLOOR_Y, 45, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawOverlayText(ctx: CanvasRenderingContext2D, text: string, sub: string, alpha: number) {
   ctx.save();
   ctx.globalAlpha = alpha;
