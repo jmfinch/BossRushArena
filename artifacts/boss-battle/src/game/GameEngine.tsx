@@ -163,8 +163,8 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       if (boss.hp < prevBossHpRef.current) playBossHit();
       prevBossHpRef.current = boss.hp;
 
-      // ─── SANDWORM: Ground Slam state machine ─────────────────────────────────
-      if (boss.def.id === "sandworm" && boss.state.slamming) {
+      // ─── SANDWORM: Ground Slam state machine (phase 2 only) ──────────────────
+      if (boss.def.id === "sandworm" && boss.state.slamming && boss.phase >= 1) {
         boss.state.slamTimer = ((boss.state.slamTimer as number) ?? 0) + 1;
         const t = boss.state.slamTimer as number;
         const centerX = CANVAS_W / 2 - boss.def.w / 2;
@@ -184,7 +184,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           if (t >= 80) {
             boss.state.slamPhase = "jump";
             boss.state.slamTimer = 0;
-            boss.vel.y = -15;
+            boss.vel.y = -24; // large upward launch
           }
           return;
         }
@@ -211,7 +211,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
               const playerCX = player.pos.x + player.w / 2;
               const distFromRing = Math.abs(playerCX - sw.x) - sw.radius;
               if (Math.abs(distFromRing) < 32) {
-                player.hp = Math.max(0, player.hp - 20);
+                player.hp = Math.max(0, player.hp - 50);
                 player.iframes = 50;
                 playPlayerHit();
               }
