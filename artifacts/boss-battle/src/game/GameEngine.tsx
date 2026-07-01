@@ -3,6 +3,7 @@ import { Player, BossState, Projectile } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
 import { drawBackground, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText } from "./draw";
 import { BossDefinition, createBossState } from "./bosses";
+import { playStep, playPlayerShoot, playBossShoot, playPlayerHit, playBossHit, startBossMusic, stopBossMusic, playVictory, resumeAudio } from "./audio";
 
 interface Props {
   bossDef: BossDefinition;
@@ -45,8 +46,14 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
   const projectilesRef = useRef<Projectile[]>([]);
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(null);
   const doneRef = useRef<boolean>(false);
+  // Track previous boss projectile count to detect new boss shots
+  const prevBossProjCountRef = useRef<number>(0);
+  // Track previous player hp to detect hits
+  const prevPlayerHpRef = useRef<number>(playerHp ?? PLAYER_MAX_HP);
+  const prevBossHpRef = useRef<number>(bossDef.maxHp);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    resumeAudio();
     const k = keysRef.current;
     if (e.code === "ArrowLeft" || e.code === "KeyA") k.left = true;
     if (e.code === "ArrowRight" || e.code === "KeyD") k.right = true;
@@ -72,6 +79,14 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     };
   }, [handleKeyDown, handleKeyUp]);
 
+  // Start boss music when entering fight
+  useEffect(() => {
+    startBossMusic(bossDef.id);
+    return () => {
+      stopBossMusic();
+    };
+  }, [bossDef.id]);
+
   useEffect(() => {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
@@ -81,10 +96,17 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       const k = keysRef.current;
       const frame = frameRef.current;
 
+      const wasMoving = (k.left || k.right) && p.onGround;
+
       // Movement
       if (k.left) { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
       else if (k.right) { p.vel.x = PLAYER_SPEED; p.facing = 1; }
       else p.vel.x *= 0.75;
+
+      // Step sound
+      if ((k.left || k.right) && p.onGround) {
+        playStep(p.onGround);
+      }
 
       // Jump
       if ((k.up) && p.onGround) {
@@ -102,6 +124,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           radius: 6, damage: PLAYER_BULLET_DAMAGE,
           color: "#a5f3fc", fromBoss: false, life: 120, type: "normal",
         });
+        playPlayerShoot();
       }
       if (p.shootCooldown > 0) p.shootCooldown--;
 
@@ -139,6 +162,12 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       // Invincibility frames
       if (p.iframes > 0) p.iframes--;
 
+      // Detect player hit (HP dropped)
+      if (p.hp < prevPlayerHpRef.current) {
+        playPlayerHit();
+      }
+      prevPlayerHpRef.current = p.hp;
+
       // Status effects
       if (p.status) {
         p.status.duration--;
@@ -173,13 +202,18 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       // Iframes
       if (boss.iframes > 0) boss.iframes--;
 
+      // Detect boss hit
+      if (boss.hp < prevBossHpRef.current) {
+        playBossHit();
+      }
+      prevBossHpRef.current = boss.hp;
+
       // Handle custom state
       if (boss.state.burrowing) {
         boss.state.burrowTimer = (boss.state.burrowTimer as number ?? 0) + 1;
         if ((boss.state.burrowTimer as number) < 45) {
           boss.pos.y += 2.5;
         } else if ((boss.state.burrowTimer as number) < 90) {
-          // Underground — reposition
           boss.pos.x = Math.random() * (CANVAS_W - 200) + 80;
         } else {
           boss.pos.y -= 3;
@@ -235,6 +269,10 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       // Clamp boss
       boss.pos.x = Math.max(0, Math.min(CANVAS_W - boss.def.w, boss.pos.x));
 
+      // Count boss projectiles before attack to detect new ones
+      const prevBossCount = prevBossProjCountRef.current;
+      const curBossCount = projs.filter(p => p.fromBoss).length;
+
       // Attack logic
       if (boss.currentAttack) {
         boss.attackTimer++;
@@ -247,7 +285,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       } else {
         boss.actionTimer--;
         if (boss.actionTimer <= 0) {
-          // Pick a random available attack
           const now = frame;
           const available = currentPhase.attacks.filter(a => now - a.lastUsed >= a.cooldown);
           if (available.length > 0) {
@@ -256,10 +293,14 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
             boss.currentAttack = chosen.name;
             boss.attackTimer = 0;
             chosen.execute(boss, player, projs, frame);
+            // Play boss shoot sound when attack fires
+            playBossShoot(boss.def.id);
           }
           boss.actionTimer = 40 + Math.random() * 30;
         }
       }
+
+      prevBossProjCountRef.current = projs.filter(p => p.fromBoss).length;
     }
 
     function updateProjectiles() {
@@ -300,7 +341,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           if (dist < player.w / 2 + p.radius) {
             player.hp = Math.max(0, player.hp - p.damage);
             player.iframes = 40;
-            // Apply status
             if (p.type === "fire" && Math.random() < 0.35) {
               player.status = { type: "burn", duration: 120, damagePerFrame: 1 };
             } else if (p.type === "ice" && Math.random() < 0.3) {
@@ -322,14 +362,11 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
 
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Background
       drawBackground(ctx, boss.def.bgGradient, frame);
       drawPlatforms(ctx);
 
-      // Boss (if alive or dying)
       if (boss.hp > 0 || boss.deathTimer < 60) {
         if (boss.deathTimer > 0) {
-          // Death flash effect
           ctx.save();
           ctx.globalAlpha = Math.max(0, 1 - boss.deathTimer / 60);
           if (Math.floor(boss.deathTimer / 4) % 2 === 0) {
@@ -339,7 +376,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         if (!boss.state.burrowing || (boss.state.burrowTimer as number ?? 0) > 90) {
           boss.def.drawBoss(ctx, boss, frame);
         } else if (boss.state.burrowing) {
-          // Partial emerge while going down
           const pct = Math.min(1, (boss.state.burrowTimer as number) / 45);
           ctx.save();
           const clipH = boss.def.h * (1 - pct);
@@ -352,18 +388,13 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         if (boss.deathTimer > 0) ctx.restore();
       }
 
-      // Projectiles
       for (const p of projectilesRef.current) {
         drawProjectile(ctx, p, frame);
       }
 
-      // Player
       drawPlayer(ctx, player, frame);
-
-      // HUD
       drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
 
-      // Phase change flash
       if (boss.iframes > 0 && boss.hp > 0) {
         ctx.save();
         ctx.globalAlpha = boss.iframes / 20 * 0.3;
@@ -372,7 +403,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         ctx.restore();
       }
 
-      // Overlay
       const ov = overlayRef.current;
       if (ov && ov.timer > 0) {
         const alpha = Math.min(1, ov.timer / 30);
@@ -380,7 +410,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         ov.timer--;
       }
 
-      // Controls reminder (first 5 seconds)
       if (frame < 300) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, (300 - frame) / 60);
@@ -407,10 +436,11 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       updateProjectiles();
       draw();
 
-      // Check boss death
       if (boss.hp <= 0 && boss.deathTimer === 0) {
         boss.deathTimer = 1;
         overlayRef.current = { text: "BOSS DEFEATED!", sub: "Incredible victory!", timer: 120 };
+        stopBossMusic();
+        playVictory();
       }
 
       if (boss.deathTimer >= 90 && !doneRef.current) {
@@ -420,10 +450,10 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         return;
       }
 
-      // Check player death
       if (player.hp <= 0 && !doneRef.current) {
         if (!overlayRef.current) {
           overlayRef.current = { text: "DEFEATED!", sub: "You fell in battle...", timer: 120 };
+          stopBossMusic();
         }
         if (frame > 120) {
           doneRef.current = true;
@@ -448,6 +478,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       ref={canvasRef}
       width={CANVAS_W}
       height={CANVAS_H}
+      onClick={resumeAudio}
       style={{ display: "block", width: "100%", height: "100%", imageRendering: "auto" }}
       tabIndex={0}
     />

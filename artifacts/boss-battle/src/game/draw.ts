@@ -178,40 +178,27 @@ export function drawHUD(
   totalBosses: number,
   isBossRush: boolean
 ) {
-  // Player HP bar
   ctx.save();
-  ctx.fillStyle = "rgba(0,0,0,0.55)";
-  ctx.beginPath();
-  ctx.roundRect(20, 14, 200, 24, 6);
-  ctx.fill();
-  const playerFill = Math.max(0, player.hp / player.maxHp);
-  const playerBarColor = playerFill > 0.5 ? "#4ade80" : playerFill > 0.25 ? "#facc15" : "#f87171";
-  ctx.fillStyle = playerBarColor;
-  ctx.beginPath();
-  ctx.roundRect(22, 16, 196 * playerFill, 20, 5);
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.font = "bold 11px monospace";
-  ctx.fillText(`HP ${player.hp}/${player.maxHp}`, 26, 30);
-  ctx.fillStyle = "#c4b5fd";
-  ctx.font = "bold 12px monospace";
-  ctx.fillText("HERO", 20, 52);
 
-  // Status icon
-  if (player.status) {
-    const icons: Record<string, string> = { burn: "🔥", freeze: "❄️", poison: "☠️" };
-    ctx.font = "16px sans-serif";
-    ctx.fillText(icons[player.status.type] ?? "", 228, 32);
-  }
-
-  // Boss HP bar
-  const bossBarW = 300;
+  // ── Boss HP bar (top, wide) ────────────────────────────────────────────────
+  const bossBarW = 560;
   const bossBarX = (CANVAS_W - bossBarW) / 2;
-  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  const bossBarY = 12;
+  const bossBarH = 26;
+
+  // Shadow backdrop
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
   ctx.beginPath();
-  ctx.roundRect(bossBarX, 14, bossBarW, 24, 6);
+  ctx.roundRect(bossBarX - 4, bossBarY - 4, bossBarW + 8, bossBarH + 22, 8);
   ctx.fill();
 
+  // Empty bar bg
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.beginPath();
+  ctx.roundRect(bossBarX, bossBarY, bossBarW, bossBarH, 6);
+  ctx.fill();
+
+  // Filled portion
   const bossFill = Math.max(0, boss.hp / boss.maxHp);
   const bossPhase = boss.def.phases[boss.phase];
   const bossBarGrad = ctx.createLinearGradient(bossBarX, 0, bossBarX + bossBarW, 0);
@@ -219,29 +206,96 @@ export function drawHUD(
   bossBarGrad.addColorStop(1, bossPhase?.color ?? "#dc2626");
   ctx.fillStyle = bossBarGrad;
   ctx.beginPath();
-  ctx.roundRect(bossBarX + 2, 16, (bossBarW - 4) * bossFill, 20, 5);
+  ctx.roundRect(bossBarX + 2, bossBarY + 2, (bossBarW - 4) * bossFill, bossBarH - 4, 5);
   ctx.fill();
+
+  // Sheen
+  ctx.fillStyle = "rgba(255,255,255,0.1)";
+  ctx.beginPath();
+  ctx.roundRect(bossBarX + 2, bossBarY + 2, (bossBarW - 4) * bossFill, (bossBarH - 4) * 0.45, 5);
+  ctx.fill();
+
+  // Phase separator pips
+  for (let i = 1; i < boss.def.phases.length; i++) {
+    const px = bossBarX + (bossBarW / boss.def.phases.length) * i;
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(px - 1, bossBarY + 2, 2, bossBarH - 4);
+  }
+
+  // Boss name label
   ctx.fillStyle = "#fff";
   ctx.font = "bold 11px monospace";
   ctx.textAlign = "center";
-  ctx.fillText(boss.def.name.toUpperCase(), CANVAS_W / 2, 30);
+  ctx.shadowColor = bossPhase?.glowColor ?? "#fff";
+  ctx.shadowBlur = 8;
+  ctx.fillText(boss.def.name.toUpperCase(), CANVAS_W / 2, bossBarY + bossBarH + 14);
+  ctx.shadowBlur = 0;
 
-  // Phase pips
-  for (let i = 0; i < boss.def.phases.length; i++) {
-    const px = bossBarX + (bossBarW / boss.def.phases.length) * i;
-    ctx.fillStyle = "rgba(255,255,255,0.5)";
-    ctx.fillRect(px + 2, 16, 2, 20);
-  }
-
-  // Boss Rush progress
+  // Boss Rush progress (top right)
   if (isBossRush) {
     ctx.textAlign = "right";
     ctx.fillStyle = "#fcd34d";
-    ctx.font = "bold 13px monospace";
-    ctx.fillText(`BOSS RUSH: ${bossIndex + 1}/${totalBosses}`, CANVAS_W - 20, 30);
+    ctx.font = "bold 12px monospace";
+    ctx.fillText(`RUSH ${bossIndex + 1}/${totalBosses}`, CANVAS_W - 14, bossBarY + bossBarH - 4);
   }
 
   ctx.textAlign = "left";
+
+  // ── Player HP bar (bottom left) ──────────────────────────────────────────────
+  const pBarW = 220;
+  const pBarH = 22;
+  const pBarX = 16;
+  const pBarY = CANVAS_H - 56;
+
+  // Label
+  ctx.fillStyle = "#c4b5fd";
+  ctx.font = "bold 11px monospace";
+  ctx.fillText("HERO", pBarX, pBarY - 4);
+
+  // Status icon next to label
+  if (player.status) {
+    const icons: Record<string, string> = { burn: "🔥", freeze: "❄️", poison: "☠️" };
+    ctx.font = "13px sans-serif";
+    ctx.fillText(icons[player.status.type] ?? "", pBarX + 38, pBarY - 3);
+  }
+
+  // Shadow backdrop
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.beginPath();
+  ctx.roundRect(pBarX - 2, pBarY, pBarW + 4, pBarH + 4, 7);
+  ctx.fill();
+
+  // Empty bg
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.beginPath();
+  ctx.roundRect(pBarX, pBarY + 2, pBarW, pBarH, 5);
+  ctx.fill();
+
+  // Filled bar
+  const playerFill = Math.max(0, player.hp / player.maxHp);
+  const playerBarColor = playerFill > 0.5 ? "#4ade80" : playerFill > 0.25 ? "#facc15" : "#f87171";
+  const pGrad = ctx.createLinearGradient(pBarX, 0, pBarX + pBarW, 0);
+  pGrad.addColorStop(0, playerBarColor);
+  pGrad.addColorStop(1, playerFill > 0.5 ? "#22c55e" : playerFill > 0.25 ? "#eab308" : "#dc2626");
+  ctx.fillStyle = pGrad;
+  ctx.beginPath();
+  ctx.roundRect(pBarX + 2, pBarY + 4, (pBarW - 4) * playerFill, pBarH - 4, 4);
+  ctx.fill();
+
+  // Sheen
+  ctx.fillStyle = "rgba(255,255,255,0.15)";
+  ctx.beginPath();
+  ctx.roundRect(pBarX + 2, pBarY + 4, (pBarW - 4) * playerFill, (pBarH - 4) * 0.45, 4);
+  ctx.fill();
+
+  // HP text
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 10px monospace";
+  ctx.shadowColor = "#000";
+  ctx.shadowBlur = 4;
+  ctx.fillText(`${player.hp} / ${player.maxHp}`, pBarX + 6, pBarY + pBarH - 2);
+  ctx.shadowBlur = 0;
+
   ctx.restore();
 }
 
