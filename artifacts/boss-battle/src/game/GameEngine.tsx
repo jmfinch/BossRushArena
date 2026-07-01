@@ -280,8 +280,10 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       if (boss.def.id === "shadow_golem" && boss.state.floorGlowing) {
         boss.state.floorGlowTimer = ((boss.state.floorGlowTimer as number) ?? 0) - 1;
         if ((boss.state.floorGlowTimer as number) <= 0) boss.state.floorGlowing = false;
-        // 5 damage per second = 5/60 per frame; check every 12 frames (5x per second)
-        if (player.onGround && frame % 12 === 0 && player.iframes <= 0) {
+        // 5 damage per second — only on the actual floor, not platforms
+        const playerFeetY = player.pos.y + player.h;
+        const isOnFloor = Math.abs(playerFeetY - FLOOR_Y) < 4;
+        if (isOnFloor && frame % 12 === 0 && player.iframes <= 0) {
           player.hp = Math.max(0, player.hp - 1);
           if (player.hp <= 0) playPlayerHit();
         }
