@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Boss Battle Arena"
+version = "1.0.0"
+id = "artifacts/boss-battle"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21808
+
+[services.development]
+run = "pnpm --filter @workspace/boss-battle run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/boss-battle", "run", "build" ]
+publicDir = "artifacts/boss-battle/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21808"
+BASE_PATH = "/"

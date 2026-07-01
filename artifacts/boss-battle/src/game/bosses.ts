@@ -1,0 +1,1010 @@
+import { BossDefinition, BossState, Player, Projectile } from "./types";
+import { CANVAS_W, FLOOR_Y } from "./constants";
+
+let nextId = 1000;
+function pid() { return nextId++; }
+
+// ─────────────────────────────────────────────
+// Helper: spawn a projectile aimed at player
+// ─────────────────────────────────────────────
+function aimAtPlayer(
+  bx: number, by: number,
+  player: Player,
+  speed: number,
+  damage: number,
+  color: string,
+  radius: number,
+  type: Projectile["type"],
+  projectiles: Projectile[]
+) {
+  const dx = (player.pos.x + 14) - bx;
+  const dy = (player.pos.y + 28) - by;
+  const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+  projectiles.push({
+    id: pid(), pos: { x: bx, y: by },
+    vel: { x: (dx / dist) * speed, y: (dy / dist) * speed },
+    radius, damage, color, fromBoss: true, life: 240, type,
+  });
+}
+
+function spreadShot(
+  bx: number, by: number,
+  count: number, spread: number, speed: number,
+  damage: number, color: string, radius: number,
+  type: Projectile["type"],
+  projectiles: Projectile[]
+) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI) + (i - (count - 1) / 2) * spread;
+    projectiles.push({
+      id: pid(), pos: { x: bx, y: by },
+      vel: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
+      radius, damage, color, fromBoss: true, life: 200, type,
+    });
+  }
+}
+
+// ─────────────────────────────────────────────
+// THE SANDWORM
+// ─────────────────────────────────────────────
+const sandwormDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
+  const { pos, def } = boss;
+  const phase = def.phases[boss.phase];
+  const emerge = boss.state.emerged as number ?? 0;
+  const segments = 6;
+  ctx.save();
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 20;
+
+  for (let i = segments; i >= 0; i--) {
+    const segY = pos.y + i * 28 * (1 - emerge) + Math.sin(frame * 0.08 + i * 0.7) * 5;
+    const segX = pos.x + Math.sin(frame * 0.06 + i * 0.5) * 12;
+    const r = 30 - i * 2;
+    const grad = ctx.createRadialGradient(segX, segY, 0, segX, segY, r);
+    grad.addColorStop(0, phase.glowColor);
+    grad.addColorStop(1, phase.color);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(segX, segY, r, 0, Math.PI * 2);
+    ctx.fill();
+    // Segment lines
+    ctx.strokeStyle = "rgba(0,0,0,0.3)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Head
+  ctx.shadowBlur = 30;
+  const headGrad = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, 36);
+  headGrad.addColorStop(0, "#fef3c7");
+  headGrad.addColorStop(0.4, phase.glowColor);
+  headGrad.addColorStop(1, phase.color);
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.ellipse(pos.x, pos.y, 36, 34, Math.sin(frame * 0.05) * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // Eyes
+  ctx.fillStyle = "#dc2626";
+  ctx.beginPath();
+  ctx.ellipse(pos.x - 14, pos.y - 8, 8, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + 14, pos.y - 8, 8, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#450a0a";
+  ctx.beginPath();
+  ctx.ellipse(pos.x - 14, pos.y - 8, 4, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + 14, pos.y - 8, 4, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Mandibles
+  const mAng = Math.sin(frame * 0.12) * 0.4;
+  ctx.strokeStyle = phase.glowColor;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(pos.x - 10, pos.y + 20);
+  ctx.lineTo(pos.x - 25 - mAng * 15, pos.y + 38);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(pos.x + 10, pos.y + 20);
+  ctx.lineTo(pos.x + 25 + mAng * 15, pos.y + 38);
+  ctx.stroke();
+
+  ctx.restore();
+};
+
+export const sandworm: BossDefinition = {
+  id: "sandworm",
+  name: "The Sandworm",
+  subtitle: "Terror of the Deep",
+  lore: "A colossal worm that has tunneled through stone for millennia. Its roar shakes the earth.",
+  maxHp: 400,
+  w: 72, h: 80,
+  bgGradient: ["#78350f", "#1c0a00"],
+  phases: [
+    {
+      hpThreshold: 1.0,
+      color: "#92400e", glowColor: "#fbbf24",
+      speed: 1.8,
+      attacks: [
+        {
+          name: "sandBlast",
+          duration: 60, cooldown: 80, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 5; i++) {
+              aimAtPlayer(boss.pos.x, boss.pos.y, player, 5 + i * 0.4, 8, "#fbbf24", 7, "sand", projectiles);
+            }
+          },
+        },
+        {
+          name: "burrow",
+          duration: 90, cooldown: 200, lastUsed: -999,
+          execute(boss, _player, _projectiles) {
+            boss.state.burrowing = true;
+            boss.state.burrowTimer = 0;
+          },
+        },
+      ],
+    },
+    {
+      hpThreshold: 0.5,
+      color: "#7c2d12", glowColor: "#f97316",
+      speed: 2.8,
+      attacks: [
+        {
+          name: "sandStorm",
+          duration: 80, cooldown: 60, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 8; i++) {
+              setTimeout(() => {
+                aimAtPlayer(boss.pos.x, boss.pos.y, player, 6 + Math.random() * 2, 10, "#f97316", 8, "sand", projectiles);
+              }, i * 80);
+              aimAtPlayer(boss.pos.x, boss.pos.y, player, 5, 8, "#fbbf24", 6, "sand", projectiles);
+            }
+          },
+        },
+        {
+          name: "burrow",
+          duration: 60, cooldown: 140, lastUsed: -999,
+          execute(boss) {
+            boss.state.burrowing = true;
+            boss.state.burrowTimer = 0;
+          },
+        },
+      ],
+    },
+  ],
+  drawBoss: sandwormDraw,
+};
+
+// ─────────────────────────────────────────────
+// THE DRAGON TYRANT
+// ─────────────────────────────────────────────
+const dragonDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
+  const { pos, def } = boss;
+  const phase = def.phases[boss.phase];
+  const wingFlap = Math.sin(frame * 0.15) * 25;
+  ctx.save();
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 22;
+
+  // Wings
+  ctx.fillStyle = phase.color + "bb";
+  // Left wing
+  ctx.beginPath();
+  ctx.moveTo(pos.x + 10, pos.y + 10);
+  ctx.bezierCurveTo(pos.x - 60, pos.y - 30 + wingFlap, pos.x - 90, pos.y + 40, pos.x - 30, pos.y + 60);
+  ctx.bezierCurveTo(pos.x - 10, pos.y + 40, pos.x, pos.y + 30, pos.x + 10, pos.y + 10);
+  ctx.fill();
+  // Right wing
+  ctx.beginPath();
+  ctx.moveTo(pos.x + boss.def.w - 10, pos.y + 10);
+  ctx.bezierCurveTo(pos.x + boss.def.w + 60, pos.y - 30 + wingFlap, pos.x + boss.def.w + 90, pos.y + 40, pos.x + boss.def.w + 30, pos.y + 60);
+  ctx.bezierCurveTo(pos.x + boss.def.w + 10, pos.y + 40, pos.x + boss.def.w, pos.y + 30, pos.x + boss.def.w - 10, pos.y + 10);
+  ctx.fill();
+
+  // Body
+  const bGrad = ctx.createRadialGradient(pos.x + boss.def.w / 2, pos.y + boss.def.h / 2, 0, pos.x + boss.def.w / 2, pos.y + boss.def.h / 2, 70);
+  bGrad.addColorStop(0, phase.glowColor + "cc");
+  bGrad.addColorStop(1, phase.color);
+  ctx.fillStyle = bGrad;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + boss.def.w / 2, pos.y + boss.def.h / 2, boss.def.w / 2, boss.def.h / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Belly scales
+  ctx.fillStyle = "rgba(255,200,100,0.25)";
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.ellipse(pos.x + boss.def.w / 2, pos.y + 35 + i * 12, 14 - i * 2, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Head
+  ctx.fillStyle = phase.color;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + boss.def.w / 2, pos.y - 10, 28, 24, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Horns
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(pos.x + boss.def.w / 2 - 12, pos.y - 26);
+  ctx.lineTo(pos.x + boss.def.w / 2 - 22, pos.y - 52);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(pos.x + boss.def.w / 2 + 12, pos.y - 26);
+  ctx.lineTo(pos.x + boss.def.w / 2 + 22, pos.y - 52);
+  ctx.stroke();
+  // Eyes
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.ellipse(pos.x + boss.def.w / 2 - 10, pos.y - 14, 7, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + boss.def.w / 2 + 10, pos.y - 14, 7, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Pupils
+  ctx.fillStyle = "#7f1d1d";
+  ctx.beginPath();
+  ctx.ellipse(pos.x + boss.def.w / 2 - 10, pos.y - 14, 3, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + boss.def.w / 2 + 10, pos.y - 14, 3, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fire breath indicator
+  if (boss.currentAttack === "fireBreath") {
+    const breathLen = boss.attackTimer * 3;
+    const breathGrad = ctx.createLinearGradient(pos.x, pos.y, pos.x - breathLen, pos.y + 20);
+    breathGrad.addColorStop(0, "#fef08a");
+    breathGrad.addColorStop(0.5, "#f97316");
+    breathGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = breathGrad;
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y + 10);
+    ctx.lineTo(pos.x - breathLen, pos.y + 30);
+    ctx.lineTo(pos.x - breathLen, pos.y + 10);
+    ctx.lineTo(pos.x, pos.y - 5);
+    ctx.fill();
+  }
+
+  ctx.restore();
+};
+
+export const dragonTyrant: BossDefinition = {
+  id: "dragon_tyrant",
+  name: "The Dragon Tyrant",
+  subtitle: "Sovereign of Ash and Flame",
+  lore: "A dragon who rules entire kingdoms through fear. Its breath reduces cities to cinder.",
+  maxHp: 500,
+  w: 80, h: 90,
+  bgGradient: ["#3b0a0a", "#0c0402"],
+  phases: [
+    {
+      hpThreshold: 1.0,
+      color: "#991b1b", glowColor: "#fb923c",
+      speed: 1.5,
+      attacks: [
+        {
+          name: "fireBreath",
+          duration: 100, cooldown: 90, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 3; i++) {
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: -8 - i * 0.5, y: (player.pos.y - boss.pos.y) * 0.02 + (i - 1) * 1.5 },
+                radius: 10, damage: 12, color: "#f97316", fromBoss: true, life: 160, type: "fire",
+              });
+            }
+          },
+        },
+        {
+          name: "swoop",
+          duration: 80, cooldown: 160, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            spreadShot(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h, 5, 0.3, 5, 10, "#ef4444", 8, "fire", projectiles);
+            boss.state.swooping = true;
+          },
+        },
+      ],
+    },
+    {
+      hpThreshold: 0.45,
+      color: "#7f1d1d", glowColor: "#dc2626",
+      speed: 2.6,
+      attacks: [
+        {
+          name: "infernoRain",
+          duration: 120, cooldown: 70, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 7; i++) {
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: (Math.random() - 0.5) * 6, y: Math.random() * 4 + 3 },
+                radius: 9, damage: 14, color: "#dc2626", fromBoss: true, life: 200, type: "fire",
+              });
+            }
+          },
+        },
+        {
+          name: "dragonRoar",
+          duration: 60, cooldown: 100, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 12; i++) {
+              const angle = (i / 12) * Math.PI * 2;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 7, y: Math.sin(angle) * 7 },
+                radius: 7, damage: 10, color: "#f97316", fromBoss: true, life: 120, type: "fire",
+              });
+            }
+          },
+        },
+      ],
+    },
+  ],
+  drawBoss: dragonDraw,
+};
+
+// ─────────────────────────────────────────────
+// THE SHADOW GOLEM
+// ─────────────────────────────────────────────
+const shadowGolemDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
+  const { pos, def } = boss;
+  const phase = def.phases[boss.phase];
+  const pulse = 0.85 + Math.sin(frame * 0.08) * 0.15;
+
+  ctx.save();
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 28;
+
+  // Void tendrils
+  ctx.strokeStyle = phase.glowColor + "88";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 5; i++) {
+    const angle = frame * 0.04 + (i / 5) * Math.PI * 2;
+    const len = 50 + Math.sin(frame * 0.1 + i) * 20;
+    ctx.beginPath();
+    ctx.moveTo(pos.x + def.w / 2, pos.y + def.h / 2);
+    ctx.lineTo(
+      pos.x + def.w / 2 + Math.cos(angle) * len,
+      pos.y + def.h / 2 + Math.sin(angle) * len,
+    );
+    ctx.stroke();
+  }
+
+  // Body (dark void)
+  const bodyGrad = ctx.createRadialGradient(pos.x + def.w / 2, pos.y + def.h / 2, 0, pos.x + def.w / 2, pos.y + def.h / 2, def.w / 2 * pulse);
+  bodyGrad.addColorStop(0, phase.glowColor + "cc");
+  bodyGrad.addColorStop(0.5, phase.color + "dd");
+  bodyGrad.addColorStop(1, "#000000");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, def.w / 2 * pulse, def.h / 2 * pulse, frame * 0.02, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes (two bright orbs)
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = phase.glowColor;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2 - 18, pos.y + def.h / 2 - 10, 10, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2 + 18, pos.y + def.h / 2 - 10, 10, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0f0f23";
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2 - 18, pos.y + def.h / 2 - 10, 4, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + def.w / 2 + 18, pos.y + def.h / 2 - 10, 4, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arms
+  ctx.strokeStyle = phase.color;
+  ctx.lineWidth = 10;
+  const armL = Math.sin(frame * 0.1) * 15;
+  ctx.beginPath();
+  ctx.moveTo(pos.x + 8, pos.y + def.h / 2);
+  ctx.lineTo(pos.x - 30, pos.y + def.h / 2 + armL);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(pos.x + def.w - 8, pos.y + def.h / 2);
+  ctx.lineTo(pos.x + def.w + 30, pos.y + def.h / 2 - armL);
+  ctx.stroke();
+
+  ctx.restore();
+};
+
+export const shadowGolem: BossDefinition = {
+  id: "shadow_golem",
+  name: "The Shadow Golem",
+  subtitle: "Void Incarnate",
+  lore: "Born from the darkness between dimensions. It devours light and warps reality around it.",
+  maxHp: 450,
+  w: 76, h: 84,
+  bgGradient: ["#1e1b4b", "#020617"],
+  phases: [
+    {
+      hpThreshold: 1.0,
+      color: "#312e81", glowColor: "#818cf8",
+      speed: 1.4,
+      attacks: [
+        {
+          name: "voidOrbs",
+          duration: 70, cooldown: 85, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 4; i++) {
+              aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 5 + i * 0.6, 11, "#818cf8", 9, "normal", projectiles);
+            }
+          },
+        },
+        {
+          name: "darkPulse",
+          duration: 50, cooldown: 130, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 10; i++) {
+              const angle = (i / 10) * Math.PI * 2;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 5, y: Math.sin(angle) * 5 },
+                radius: 8, damage: 12, color: "#6366f1", fromBoss: true, life: 150, type: "normal",
+              });
+            }
+          },
+        },
+      ],
+    },
+    {
+      hpThreshold: 0.4,
+      color: "#1e1b4b", glowColor: "#a78bfa",
+      speed: 2.4,
+      attacks: [
+        {
+          name: "shadowRain",
+          duration: 100, cooldown: 60, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 8; i++) {
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: (Math.random() - 0.5) * 8, y: Math.random() * 5 + 2 },
+                radius: 8, damage: 13, color: "#a78bfa", fromBoss: true, life: 200, type: "normal",
+              });
+            }
+          },
+        },
+        {
+          name: "teleportStrike",
+          duration: 40, cooldown: 90, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            boss.state.teleporting = true;
+            boss.state.teleportTarget = { x: player.pos.x + 100, y: player.pos.y - 50 };
+            spreadShot(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, 6, 0.45, 7, 13, "#a78bfa", 8, "normal", projectiles);
+          },
+        },
+      ],
+    },
+  ],
+  drawBoss: shadowGolemDraw,
+};
+
+// ─────────────────────────────────────────────
+// THE FROST TITAN
+// ─────────────────────────────────────────────
+const frostTitanDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
+  const { pos, def } = boss;
+  const phase = def.phases[boss.phase];
+  ctx.save();
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 18;
+
+  // Crystalline body
+  const bGrad = ctx.createLinearGradient(pos.x, pos.y, pos.x + def.w, pos.y + def.h);
+  bGrad.addColorStop(0, "#bfdbfe");
+  bGrad.addColorStop(0.5, phase.color);
+  bGrad.addColorStop(1, "#1e3a5f");
+  ctx.fillStyle = bGrad;
+  // Main torso
+  ctx.beginPath();
+  ctx.roundRect(pos.x + 8, pos.y + 20, def.w - 16, def.h - 20, 8);
+  ctx.fill();
+  ctx.strokeStyle = "#7dd3fc";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Ice crystals (decoration)
+  ctx.fillStyle = "#e0f2fe";
+  ctx.globalAlpha = 0.7;
+  for (let i = 0; i < 5; i++) {
+    const cx = pos.x + 14 + i * (def.w - 28) / 4;
+    const cy = pos.y + 25 + Math.sin(i * 1.3) * 10;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 8);
+    ctx.lineTo(cx + 4, cy);
+    ctx.lineTo(cx, cy + 8);
+    ctx.lineTo(cx - 4, cy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Head (helmet-like)
+  ctx.fillStyle = phase.color;
+  ctx.shadowBlur = 24;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2, pos.y + 10, 30, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ice crown spikes
+  ctx.fillStyle = "#bfdbfe";
+  for (let i = -2; i <= 2; i++) {
+    const sx = pos.x + def.w / 2 + i * 12;
+    const sy = pos.y - 6;
+    const sh = 16 + Math.abs(i) * (-3);
+    ctx.beginPath();
+    ctx.moveTo(sx - 4, sy);
+    ctx.lineTo(sx, sy - sh);
+    ctx.lineTo(sx + 4, sy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Eyes (cold blue glow)
+  ctx.fillStyle = "#7dd3fc";
+  ctx.shadowColor = "#38bdf8";
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2 - 11, pos.y + 6, 7, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + def.w / 2 + 11, pos.y + 6, 7, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0c4a6e";
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2 - 11, pos.y + 6, 3, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + def.w / 2 + 11, pos.y + 6, 3, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arms
+  const armSway = Math.sin(frame * 0.07) * 8;
+  ctx.fillStyle = phase.color;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.roundRect(pos.x - 18, pos.y + 22 + armSway, 22, def.h - 50, 6);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(pos.x + def.w - 4, pos.y + 22 - armSway, 22, def.h - 50, 6);
+  ctx.fill();
+
+  ctx.restore();
+};
+
+export const frostTitan: BossDefinition = {
+  id: "frost_titan",
+  name: "The Frost Titan",
+  subtitle: "Lord of the Eternal Winter",
+  lore: "An ancient giant frozen in ice for an age. Now thawed and furious, it seeks to freeze the world.",
+  maxHp: 520,
+  w: 78, h: 96,
+  bgGradient: ["#0c2444", "#020c1b"],
+  phases: [
+    {
+      hpThreshold: 1.0,
+      color: "#1e40af", glowColor: "#7dd3fc",
+      speed: 1.2,
+      attacks: [
+        {
+          name: "iceBeam",
+          duration: 100, cooldown: 80, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 5; i++) {
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: player.pos.x < boss.pos.x ? -9 - i * 0.3 : 9 + i * 0.3, y: (i - 2) * 1.2 },
+                radius: 9, damage: 10, color: "#7dd3fc", fromBoss: true, life: 180, type: "ice",
+              });
+            }
+          },
+        },
+        {
+          name: "iceShards",
+          duration: 60, cooldown: 110, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 8; i++) {
+              const angle = (i / 8) * Math.PI * 2;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 5.5, y: Math.sin(angle) * 5.5 },
+                radius: 7, damage: 9, color: "#bae6fd", fromBoss: true, life: 160, type: "ice",
+              });
+            }
+          },
+        },
+      ],
+    },
+    {
+      hpThreshold: 0.4,
+      color: "#1d4ed8", glowColor: "#38bdf8",
+      speed: 2.0,
+      attacks: [
+        {
+          name: "blizzard",
+          duration: 140, cooldown: 60, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 10; i++) {
+              aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 6 + Math.random() * 2, 11, "#38bdf8", 8, "ice", projectiles);
+            }
+          },
+        },
+        {
+          name: "glacierStomp",
+          duration: 80, cooldown: 120, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 6; i++) {
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2 + (i - 3) * 60, y: boss.pos.y + boss.def.h },
+                vel: { x: (i - 3) * 1.5, y: 3 },
+                radius: 12, damage: 14, color: "#93c5fd", fromBoss: true, life: 120, type: "ice",
+              });
+            }
+          },
+        },
+      ],
+    },
+  ],
+  drawBoss: frostTitanDraw,
+};
+
+// ─────────────────────────────────────────────
+// THE PLAGUE BRINGER
+// ─────────────────────────────────────────────
+const plagueDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
+  const { pos, def } = boss;
+  const phase = def.phases[boss.phase];
+  const bob = Math.sin(frame * 0.07) * 5;
+  ctx.save();
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 20;
+
+  // Miasma cloud (aura)
+  ctx.globalAlpha = 0.2 + Math.sin(frame * 0.06) * 0.08;
+  for (let i = 0; i < 5; i++) {
+    const angle = frame * 0.03 + i * Math.PI * 2 / 5;
+    const r = 55 + Math.sin(frame * 0.05 + i) * 10;
+    ctx.fillStyle = phase.glowColor;
+    ctx.beginPath();
+    ctx.arc(pos.x + def.w / 2 + Math.cos(angle) * r * 0.5, pos.y + def.h / 2 + Math.sin(angle) * r * 0.3, r * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Robes / body
+  ctx.fillStyle = "#1a2e0a";
+  ctx.beginPath();
+  ctx.moveTo(pos.x + def.w / 2, pos.y + bob);
+  ctx.bezierCurveTo(pos.x + def.w + 10, pos.y + 30 + bob, pos.x + def.w, pos.y + def.h + bob, pos.x + def.w / 2, pos.y + def.h + bob);
+  ctx.bezierCurveTo(pos.x, pos.y + def.h + bob, pos.x - 10, pos.y + 30 + bob, pos.x + def.w / 2, pos.y + bob);
+  ctx.fill();
+  ctx.strokeStyle = phase.glowColor + "55";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Glowing vials / body pattern
+  ctx.fillStyle = phase.glowColor + "88";
+  ctx.shadowBlur = 12;
+  for (let i = 0; i < 4; i++) {
+    const vx = pos.x + def.w / 2 - 18 + i * 12;
+    const vy = pos.y + 30 + bob + Math.sin(frame * 0.1 + i) * 4;
+    ctx.beginPath();
+    ctx.roundRect(vx, vy, 8, 16, 3);
+    ctx.fill();
+  }
+
+  // Head (skull-like)
+  const headGrad = ctx.createRadialGradient(pos.x + def.w / 2, pos.y - 8 + bob, 0, pos.x + def.w / 2, pos.y - 8 + bob, 26);
+  headGrad.addColorStop(0, "#4d7c0f");
+  headGrad.addColorStop(0.7, phase.color);
+  headGrad.addColorStop(1, "#000");
+  ctx.fillStyle = headGrad;
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2, pos.y - 8 + bob, 26, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes (hollow skull eyes)
+  ctx.fillStyle = phase.glowColor;
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2 - 10, pos.y - 10 + bob, 6, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(pos.x + def.w / 2 + 10, pos.y - 10 + bob, 6, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Staff
+  ctx.strokeStyle = "#3d6e0e";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(pos.x + def.w + 10, pos.y - 20 + bob);
+  ctx.lineTo(pos.x + def.w + 10, pos.y + def.h + bob);
+  ctx.stroke();
+  // Orb on staff
+  ctx.fillStyle = phase.glowColor;
+  ctx.shadowBlur = 22;
+  ctx.beginPath();
+  ctx.arc(pos.x + def.w + 10, pos.y - 26 + bob, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+};
+
+export const plagueBringer: BossDefinition = {
+  id: "plague_bringer",
+  name: "The Plague Bringer",
+  subtitle: "Harbinger of the Final Rot",
+  lore: "A necromancer who unleashed a pestilence that consumed three empires. Death follows in its wake.",
+  maxHp: 480,
+  w: 70, h: 88,
+  bgGradient: ["#1a2e00", "#020a00"],
+  phases: [
+    {
+      hpThreshold: 1.0,
+      color: "#3f6212", glowColor: "#84cc16",
+      speed: 1.3,
+      attacks: [
+        {
+          name: "poisonBlob",
+          duration: 60, cooldown: 75, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 5, 13, "#84cc16", 12, "poison", projectiles);
+            aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 4, 10, "#65a30d", 9, "poison", projectiles);
+          },
+        },
+        {
+          name: "miasmaCloud",
+          duration: 90, cooldown: 130, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 9; i++) {
+              const angle = (i / 9) * Math.PI * 2;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 3.5, y: Math.sin(angle) * 3.5 },
+                radius: 11, damage: 10, color: "#a3e635", fromBoss: true, life: 220, type: "poison",
+              });
+            }
+          },
+        },
+      ],
+    },
+    {
+      hpThreshold: 0.45,
+      color: "#1a4002", glowColor: "#4ade80",
+      speed: 2.0,
+      attacks: [
+        {
+          name: "deathRain",
+          duration: 120, cooldown: 65, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 8; i++) {
+              aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 5 + Math.random() * 3, 12, "#4ade80", 10, "poison", projectiles);
+            }
+          },
+        },
+        {
+          name: "cursedBurst",
+          duration: 50, cooldown: 90, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 14; i++) {
+              const angle = (i / 14) * Math.PI * 2;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 6.5, y: Math.sin(angle) * 6.5 },
+                radius: 8, damage: 11, color: "#86efac", fromBoss: true, life: 160, type: "poison",
+              });
+            }
+          },
+        },
+      ],
+    },
+  ],
+  drawBoss: plagueDraw,
+};
+
+// ─────────────────────────────────────────────
+// THE VOID LEVIATHAN (final boss)
+// ─────────────────────────────────────────────
+const leviDrawBoss = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
+  const { pos, def } = boss;
+  const phase = def.phases[boss.phase];
+  const pulse = 1 + Math.sin(frame * 0.07) * 0.08;
+  ctx.save();
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 30;
+
+  // Outer ring distortion
+  ctx.globalAlpha = 0.15;
+  ctx.fillStyle = phase.glowColor;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 80 * pulse, 70 * pulse, frame * 0.01, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Tentacles
+  ctx.strokeStyle = phase.color;
+  ctx.lineWidth = 7;
+  for (let i = 0; i < 6; i++) {
+    const baseAngle = frame * 0.04 + (i / 6) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(pos.x + def.w / 2, pos.y + def.h / 2);
+    const len = 55 + Math.sin(frame * 0.08 + i * 1.2) * 20;
+    const cx1 = pos.x + def.w / 2 + Math.cos(baseAngle + 0.5) * len * 0.5;
+    const cy1 = pos.y + def.h / 2 + Math.sin(baseAngle + 0.5) * len * 0.5;
+    const ex = pos.x + def.w / 2 + Math.cos(baseAngle) * len;
+    const ey = pos.y + def.h / 2 + Math.sin(baseAngle) * len;
+    ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+    ctx.stroke();
+    // Tentacle tip
+    ctx.fillStyle = phase.glowColor;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Core
+  const coreGrad = ctx.createRadialGradient(pos.x + def.w / 2, pos.y + def.h / 2, 0, pos.x + def.w / 2, pos.y + def.h / 2, 40 * pulse);
+  coreGrad.addColorStop(0, "#ffffff");
+  coreGrad.addColorStop(0.2, phase.glowColor);
+  coreGrad.addColorStop(0.7, phase.color);
+  coreGrad.addColorStop(1, "#000010");
+  ctx.fillStyle = coreGrad;
+  ctx.shadowBlur = 40;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 40 * pulse, 36 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Void eye
+  ctx.fillStyle = "#000010";
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 16, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = phase.glowColor;
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 7, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+};
+
+export const voidLeviathan: BossDefinition = {
+  id: "void_leviathan",
+  name: "The Void Leviathan",
+  subtitle: "End of All Things",
+  lore: "A cosmic entity that consumes entire dimensions. The final challenge — defeat it to end the nightmare.",
+  maxHp: 600,
+  w: 90, h: 90,
+  bgGradient: ["#0f0121", "#000005"],
+  phases: [
+    {
+      hpThreshold: 1.0,
+      color: "#4c1d95", glowColor: "#c084fc",
+      speed: 1.8,
+      attacks: [
+        {
+          name: "voidBeam",
+          duration: 80, cooldown: 70, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 4; i++) {
+              aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 7 + i * 0.5, 13, "#c084fc", 10, "laser", projectiles);
+            }
+          },
+        },
+        {
+          name: "tentacleSlam",
+          duration: 70, cooldown: 100, lastUsed: -999,
+          execute(boss, _player, projectiles) {
+            for (let i = 0; i < 10; i++) {
+              const angle = (i / 10) * Math.PI * 2;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 6, y: Math.sin(angle) * 6 },
+                radius: 9, damage: 11, color: "#a855f7", fromBoss: true, life: 160, type: "normal",
+              });
+            }
+          },
+        },
+      ],
+    },
+    {
+      hpThreshold: 0.6,
+      color: "#3b0764", glowColor: "#e879f9",
+      speed: 2.3,
+      attacks: [
+        {
+          name: "cosmicBarrage",
+          duration: 100, cooldown: 60, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 7; i++) {
+              aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 6 + Math.random() * 3, 12, "#e879f9", 9, "normal", projectiles);
+            }
+          },
+        },
+        {
+          name: "spiralAttack",
+          duration: 90, cooldown: 80, lastUsed: -999,
+          execute(boss, _player, projectiles, frame) {
+            for (let i = 0; i < 5; i++) {
+              const angle = frame * 0.3 + i * Math.PI * 2 / 5;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 7, y: Math.sin(angle) * 7 },
+                radius: 8, damage: 10, color: "#d946ef", fromBoss: true, life: 140, type: "normal",
+              });
+            }
+          },
+        },
+      ],
+    },
+    {
+      hpThreshold: 0.3,
+      color: "#1a0030", glowColor: "#f0abfc",
+      speed: 3.2,
+      attacks: [
+        {
+          name: "voidCollapse",
+          duration: 60, cooldown: 45, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 16; i++) {
+              const angle = (i / 16) * Math.PI * 2;
+              projectiles.push({
+                id: pid(),
+                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+                vel: { x: Math.cos(angle) * 8, y: Math.sin(angle) * 8 },
+                radius: 8, damage: 13, color: "#f0abfc", fromBoss: true, life: 130, type: "laser",
+              });
+            }
+          },
+        },
+        {
+          name: "realityTear",
+          duration: 100, cooldown: 70, lastUsed: -999,
+          execute(boss, player, projectiles) {
+            for (let i = 0; i < 12; i++) {
+              aimAtPlayer(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, player, 8 + Math.random() * 2, 15, "#c026d3", 10, "laser", projectiles);
+            }
+          },
+        },
+      ],
+    },
+  ],
+  drawBoss: leviDrawBoss,
+};
+
+export const ALL_BOSSES: BossDefinition[] = [
+  sandworm,
+  dragonTyrant,
+  shadowGolem,
+  frostTitan,
+  plagueBringer,
+  voidLeviathan,
+];
+
+export function createBossState(def: BossDefinition): BossState {
+  return {
+    def,
+    pos: { x: CANVAS_W - def.w - 80, y: FLOOR_Y - def.h },
+    vel: { x: 0, y: 0 },
+    hp: def.maxHp,
+    maxHp: def.maxHp,
+    phase: 0,
+    actionTimer: 90,
+    actionCooldown: 90,
+    currentAttack: null,
+    attackTimer: 0,
+    iframes: 0,
+    deathTimer: 0,
+    state: {},
+  };
+}
