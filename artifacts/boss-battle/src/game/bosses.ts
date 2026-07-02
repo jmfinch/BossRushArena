@@ -1074,8 +1074,18 @@ export const ALL_BOSSES: BossDefinition[] = [
 ];
 
 export function createBossState(def: BossDefinition): BossState {
+  // Deep-clone phases so each fight gets its own lastUsed counters
+  // (BossDefinition objects are module singletons — mutating lastUsed directly
+  //  would carry over to future fights when the frame counter resets to 0)
+  const ownDef: BossDefinition = {
+    ...def,
+    phases: def.phases.map(phase => ({
+      ...phase,
+      attacks: phase.attacks.map(atk => ({ ...atk, lastUsed: -999 })),
+    })),
+  };
   return {
-    def,
+    def: ownDef,
     pos: { x: CANVAS_W - def.w - 80, y: FLOOR_Y - def.h },
     vel: { x: 0, y: 0 },
     hp: def.maxHp,
