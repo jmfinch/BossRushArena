@@ -43,11 +43,18 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
   const projectilesRef = useRef<Projectile[]>([]);
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(null);
   const doneRef = useRef<boolean>(false);
+  const pausedRef = useRef<boolean>(false);
   const prevPlayerHpRef = useRef<number>(playerHp ?? PLAYER_MAX_HP);
   const prevBossHpRef = useRef<number>(bossDef.maxHp);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     resumeAudio();
+    if (e.code === "Tab") {
+      e.preventDefault();
+      pausedRef.current = !pausedRef.current;
+      return;
+    }
+    if (pausedRef.current) return;
     const k = keysRef.current;
     if (e.code === "ArrowLeft" || e.code === "KeyA") k.left = true;
     if (e.code === "ArrowRight" || e.code === "KeyD") k.right = true;
@@ -509,8 +516,80 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       }
     }
 
+    function drawPauseMenu() {
+      const canvas = canvasRef.current!;
+      const ctx = canvas.getContext("2d")!;
+      // Dim overlay
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.62)";
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      // Panel
+      const pw = 380, ph = 280, px = (CANVAS_W - pw) / 2, py = (CANVAS_H - ph) / 2;
+      ctx.fillStyle = "rgba(15,15,30,0.96)";
+      ctx.beginPath();
+      ctx.roundRect(px, py, pw, ph, 16);
+      ctx.fill();
+      ctx.strokeStyle = "#6366f1";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(px, py, pw, ph, 16);
+      ctx.stroke();
+
+      // Title
+      ctx.fillStyle = "#e0e7ff";
+      ctx.font = "bold 32px monospace";
+      ctx.textAlign = "center";
+      ctx.shadowColor = "#818cf8";
+      ctx.shadowBlur = 16;
+      ctx.fillText("⏸  PAUSED", CANVAS_W / 2, py + 54);
+      ctx.shadowBlur = 0;
+
+      // Divider
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + 24, py + 74);
+      ctx.lineTo(px + pw - 24, py + 74);
+      ctx.stroke();
+
+      // Controls list
+      const controls = [
+        ["TAB", "Resume game"],
+        ["WASD / Arrows", "Move"],
+        ["W / Space", "Jump"],
+        ["Z / Space", "Shoot"],
+      ];
+      ctx.font = "13px monospace";
+      ctx.textAlign = "left";
+      controls.forEach(([key, desc], i) => {
+        const ry = py + 104 + i * 38;
+        // Key badge
+        ctx.fillStyle = "#1e1b4b";
+        ctx.beginPath();
+        ctx.roundRect(px + 28, ry - 16, 130, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = "#a5b4fc";
+        ctx.textAlign = "center";
+        ctx.fillText(key, px + 28 + 65, ry);
+        // Description
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "left";
+        ctx.fillText(desc, px + 174, ry);
+      });
+
+      ctx.textAlign = "left";
+      ctx.restore();
+    }
+
     function gameLoop() {
       if (doneRef.current) return;
+
+      if (pausedRef.current) {
+        drawPauseMenu();
+        animRef.current = requestAnimationFrame(gameLoop);
+        return;
+      }
 
       const frame = frameRef.current;
       const player = playerRef.current;
