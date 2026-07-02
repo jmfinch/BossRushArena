@@ -181,7 +181,7 @@ export function drawHUD(
   ctx.save();
 
   // ── Boss HP bar (top, wide) ────────────────────────────────────────────────
-  const bossBarW = 560;
+  const bossBarW = 700;
   const bossBarX = (CANVAS_W - bossBarW) / 2;
   const bossBarY = 12;
   const bossBarH = 26;

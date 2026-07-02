@@ -83,29 +83,48 @@ const sandwormDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: num
   ctx.beginPath();
   ctx.ellipse(pos.x, pos.y, 36, 34, Math.sin(frame * 0.05) * 0.2, 0, Math.PI * 2);
   ctx.fill();
-  // Eyes
-  ctx.fillStyle = "#dc2626";
+  // Big open mouth
+  const mouthOpen = 0.55 + Math.sin(frame * 0.12) * 0.12; // animates open/close
+  const mouthCX = pos.x;
+  const mouthCY = pos.y + 6;
+  const mouthRX = 26;
+  const mouthRY = 22 * mouthOpen;
+
+  // Mouth cavity (dark)
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#1a0000";
   ctx.beginPath();
-  ctx.ellipse(pos.x - 14, pos.y - 8, 8, 9, 0, 0, Math.PI * 2);
-  ctx.ellipse(pos.x + 14, pos.y - 8, 8, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(mouthCX, mouthCY, mouthRX, mouthRY, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#450a0a";
+
+  // Throat glow
+  const throatGrad = ctx.createRadialGradient(mouthCX, mouthCY, 0, mouthCX, mouthCY, mouthRX * 0.7);
+  throatGrad.addColorStop(0, "#dc2626cc");
+  throatGrad.addColorStop(1, "transparent");
+  ctx.fillStyle = throatGrad;
   ctx.beginPath();
-  ctx.ellipse(pos.x - 14, pos.y - 8, 4, 5, 0, 0, Math.PI * 2);
-  ctx.ellipse(pos.x + 14, pos.y - 8, 4, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(mouthCX, mouthCY, mouthRX * 0.7, mouthRY * 0.7, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Mandibles
-  const mAng = Math.sin(frame * 0.12) * 0.4;
-  ctx.strokeStyle = phase.glowColor;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(pos.x - 10, pos.y + 20);
-  ctx.lineTo(pos.x - 25 - mAng * 15, pos.y + 38);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(pos.x + 10, pos.y + 20);
-  ctx.lineTo(pos.x + 25 + mAng * 15, pos.y + 38);
-  ctx.stroke();
+
+  // Teeth — evenly spaced around the mouth rim
+  ctx.shadowColor = "#fef3c7";
+  ctx.shadowBlur = 4;
+  ctx.fillStyle = "#fef3c7";
+  const toothCount = 10;
+  for (let t = 0; t < toothCount; t++) {
+    const ang = (t / toothCount) * Math.PI * 2;
+    const tx = mouthCX + Math.cos(ang) * mouthRX;
+    const ty = mouthCY + Math.sin(ang) * mouthRY;
+    const innerTX = mouthCX + Math.cos(ang) * (mouthRX - 10);
+    const innerTY = mouthCY + Math.sin(ang) * (mouthRY - 8);
+    const toothW = 5;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(innerTX - Math.sin(ang) * toothW, innerTY + Math.cos(ang) * toothW);
+    ctx.lineTo(innerTX + Math.sin(ang) * toothW, innerTY - Math.cos(ang) * toothW);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   ctx.restore();
 };
