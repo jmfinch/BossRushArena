@@ -555,7 +555,7 @@ export const shadowGolem: BossDefinition = {
         },
         {
           name: "voidExplosion",
-          duration: 500, cooldown: 280, lastUsed: -999,
+          duration: 500, cooldown: 1200, lastUsed: -999,
           execute(boss) {
             boss.state.doingVoidBurst = true;
             boss.state.voidBurstPhase = "center";
