@@ -309,6 +309,34 @@ const dragonDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: numbe
   ctx.restore();
 };
 
+function fireBreathTick(boss: BossState, player: Player, projectiles: Projectile[], _frame: number, fromHeads: boolean) {
+  if (boss.attackTimer % 4 !== 0) return;
+  const cx = boss.pos.x + boss.def.w / 2;
+  const cy = boss.pos.y + boss.def.h * 0.3;
+  const heads = fromHeads ? [-52, 0, 52] : [0];
+  for (const offset of heads) {
+    const hx = cx + offset;
+    const hy = cy;
+    const tx = player.pos.x + player.w / 2;
+    const ty = player.pos.y + player.h / 2 + 80; // bias downward
+    const dx = tx - hx;
+    const dy = ty - hy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const spd = 9;
+    const vx = (dx / dist) * spd;
+    const vy = (dy / dist) * spd;
+    for (let i = -1; i <= 1; i++) {
+      projectiles.push({
+        id: pid(),
+        pos: { x: hx, y: hy },
+        vel: { x: vx + i * 1.2, y: vy + i * 0.6 },
+        radius: 18, damage: 12, color: i === 0 ? "#f97316" : "#fb923c",
+        fromBoss: true, life: 110, type: "fire",
+      });
+    }
+  }
+}
+
 export const dragonTyrant: BossDefinition = {
   id: "dragon_tyrant",
   name: "The Dragon Tyrant",
@@ -325,22 +353,16 @@ export const dragonTyrant: BossDefinition = {
       attacks: [
         {
           name: "fireBreath",
-          duration: 100, cooldown: 90, lastUsed: -999,
-          execute(boss, player, projectiles) {
-            for (let i = 0; i < 3; i++) {
-              projectiles.push({
-                id: pid(),
-                pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
-                vel: { x: -8 - i * 0.5, y: (player.pos.y - boss.pos.y) * 0.02 + (i - 1) * 1.5 },
-                radius: 10, damage: 12, color: "#f97316", fromBoss: true, life: 160, type: "fire",
-              });
-            }
+          duration: 300, cooldown: 600, lastUsed: -999,
+          execute(_boss, _player, _projs) { /* continuous via tick */ },
+          tick(boss, player, projectiles, frame) {
+            fireBreathTick(boss, player, projectiles, frame, false);
           },
         },
         {
           name: "swoop",
-          duration: 80, cooldown: 160, lastUsed: -999,
-          execute(boss, player, projectiles) {
+          duration: 80, cooldown: 200, lastUsed: -999,
+          execute(boss, _player, projectiles) {
             spreadShot(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h, 5, 0.3, 5, 10, "#ef4444", 8, "fire", projectiles);
             boss.state.swooping = true;
           },
@@ -354,23 +376,10 @@ export const dragonTyrant: BossDefinition = {
       attacks: [
         {
           name: "tripleFireBreath",
-          duration: 130, cooldown: 90, lastUsed: -999,
-          execute(boss, player, projectiles) {
-            const cx = boss.pos.x + boss.def.w / 2;
-            const headOffsets = [-52, 0, 52];
-            for (const offset of headOffsets) {
-              const hx = cx + offset;
-              const hy = boss.pos.y - 10;
-              const dir = player.pos.x < boss.pos.x ? -1 : 1;
-              for (let j = 0; j < 4; j++) {
-                projectiles.push({
-                  id: pid(),
-                  pos: { x: hx, y: hy },
-                  vel: { x: dir * (7 + j * 0.5), y: (j - 1.5) * 1.2 },
-                  radius: 10, damage: 10, color: "#f97316", fromBoss: true, life: 180, type: "fire",
-                });
-              }
-            }
+          duration: 300, cooldown: 600, lastUsed: -999,
+          execute(_boss, _player, _projs) { /* continuous via tick */ },
+          tick(boss, player, projectiles, frame) {
+            fireBreathTick(boss, player, projectiles, frame, true);
           },
         },
         {
@@ -382,7 +391,7 @@ export const dragonTyrant: BossDefinition = {
                 id: pid(),
                 pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
                 vel: { x: (Math.random() - 0.5) * 6, y: Math.random() * 4 + 3 },
-                radius: 9, damage: 14, color: "#dc2626", fromBoss: true, life: 200, type: "fire",
+                radius: 11, damage: 14, color: "#dc2626", fromBoss: true, life: 200, type: "fire",
               });
             }
           },
@@ -397,7 +406,7 @@ export const dragonTyrant: BossDefinition = {
                 id: pid(),
                 pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
                 vel: { x: Math.cos(angle) * 7, y: Math.sin(angle) * 7 },
-                radius: 7, damage: 10, color: "#f97316", fromBoss: true, life: 120, type: "fire",
+                radius: 9, damage: 10, color: "#f97316", fromBoss: true, life: 120, type: "fire",
               });
             }
           },

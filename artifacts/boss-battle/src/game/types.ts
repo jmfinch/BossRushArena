@@ -36,12 +36,23 @@ export interface Player {
   facing: number; // 1 = right, -1 = left
 }
 
+export interface FloatingText {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 export interface BossAttack {
   name: string;
   duration: number; // frames
   cooldown: number; // frames between uses
   lastUsed: number;
   execute: (boss: BossState, player: Player, projectiles: Projectile[], frame: number) => void;
+  tick?: (boss: BossState, player: Player, projectiles: Projectile[], frame: number) => void;
 }
 
 export interface BossPhase {

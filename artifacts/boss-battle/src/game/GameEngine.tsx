@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
-import { Player, BossState, Projectile } from "./types";
+import { Player, BossState, Projectile, FloatingText } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
 import { drawBackground, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
 import { BossDefinition, createBossState } from "./bosses";
@@ -42,6 +42,7 @@ type Keys = { left: boolean; right: boolean; up: boolean; jump: boolean; shoot: 
 
 let nextProjId = 1;
 function pid() { return nextProjId++; }
+let nextFtId = 1;
 
 export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onExit, playerHp, onHpUpdate }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -63,6 +64,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
   });
   const bossRef = useRef<BossState>(createBossState(bossDef));
   const projectilesRef = useRef<Projectile[]>([]);
+  const floatingTextsRef = useRef<FloatingText[]>([]);
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(null);
   const doneRef = useRef<boolean>(false);
   const prevPlayerHpRef = useRef<number>(playerHp ?? PLAYER_MAX_HP);
@@ -190,7 +192,19 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
 
       if (p.status) {
         p.status.duration--;
-        if (p.status.damagePerFrame && frame % 20 === 0) p.hp = Math.max(0, p.hp - p.status.damagePerFrame);
+        const tickInterval = p.status.type === "burn" ? 30 : 20;
+        if (p.status.damagePerFrame && frame % tickInterval === 0) {
+          const dmg = p.status.damagePerFrame;
+          p.hp = Math.max(0, p.hp - dmg);
+          floatingTextsRef.current.push({
+            id: nextFtId++,
+            x: p.pos.x + p.w / 2 + (Math.random() - 0.5) * 20,
+            y: p.pos.y - 8,
+            text: p.status.type === "burn" ? `🔥${dmg}` : `-${dmg}`,
+            color: p.status.type === "burn" ? "#fb923c" : p.status.type === "freeze" ? "#7dd3fc" : "#a3e635",
+            life: 50, maxLife: 50,
+          });
+        }
         if (p.status.duration <= 0) p.status = null;
       }
     }
@@ -388,8 +402,11 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       if (boss.currentAttack) {
         boss.attackTimer++;
         const attack = currentPhase.attacks.find(a => a.name === boss.currentAttack);
-        if (attack && boss.attackTimer >= attack.duration) {
-          boss.currentAttack = null; boss.attackTimer = 0; boss.actionTimer = 40 + Math.random() * 30;
+        if (attack) {
+          attack.tick?.(boss, player, projs, frame);
+          if (boss.attackTimer >= attack.duration) {
+            boss.currentAttack = null; boss.attackTimer = 0; boss.actionTimer = 40 + Math.random() * 30;
+          }
         }
       } else {
         boss.actionTimer--;
@@ -426,6 +443,14 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           const bx = boss.pos.x + boss.def.w / 2, by = boss.pos.y + boss.def.h / 2;
           if (Math.hypot(p.pos.x - bx, p.pos.y - by) < Math.max(boss.def.w, boss.def.h) / 2 + p.radius) {
             boss.hp = Math.max(0, boss.hp - p.damage); boss.iframes = 8;
+            floatingTextsRef.current.push({
+              id: nextFtId++,
+              x: bx + (Math.random() - 0.5) * 30,
+              y: boss.pos.y - 4,
+              text: `-${p.damage}`,
+              color: "#fde68a",
+              life: 55, maxLife: 55,
+            });
             projs.splice(i, 1); continue;
           }
         }
@@ -434,7 +459,15 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           const px = player.pos.x + player.w / 2, py = player.pos.y + player.h / 2;
           if (Math.hypot(p.pos.x - px, p.pos.y - py) < player.w / 2 + p.radius) {
             player.hp = Math.max(0, player.hp - p.damage); player.iframes = 40;
-            if (p.type === "fire"   && Math.random() < 0.35) player.status = { type: "burn",   duration: 120, damagePerFrame: 1 };
+            floatingTextsRef.current.push({
+              id: nextFtId++,
+              x: px + (Math.random() - 0.5) * 20,
+              y: player.pos.y - 4,
+              text: `-${p.damage}`,
+              color: "#f87171",
+              life: 55, maxLife: 55,
+            });
+            if (p.type === "fire"   && Math.random() < 0.6) player.status = { type: "burn",   duration: 300, damagePerFrame: 1 };
             else if (p.type === "ice"    && Math.random() < 0.3)  player.status = { type: "freeze", duration: 100, damagePerFrame: 0.5 };
             else if (p.type === "poison" && Math.random() < 0.4)  player.status = { type: "poison", duration: 150, damagePerFrame: 0.8 };
             projs.splice(i, 1); continue;
@@ -533,6 +566,27 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         drawOverlayText(ctx, ov.text, ov.sub, Math.min(1, ov.timer / 30));
         ov.timer--;
       }
+
+      // Floating damage numbers
+      const fts = floatingTextsRef.current;
+      ctx.save();
+      ctx.textAlign = "center";
+      for (let i = fts.length - 1; i >= 0; i--) {
+        const ft = fts[i];
+        const alpha = ft.life / ft.maxLife;
+        const rise = (ft.maxLife - ft.life) * 0.9;
+        ctx.globalAlpha = alpha;
+        ctx.font = `bold 16px monospace`;
+        ctx.fillStyle = ft.color;
+        ctx.shadowColor = ft.color;
+        ctx.shadowBlur = 8;
+        ctx.fillText(ft.text, ft.x, ft.y - rise);
+        ft.life--;
+        if (ft.life <= 0) fts.splice(i, 1);
+      }
+      ctx.shadowBlur = 0;
+      ctx.textAlign = "left";
+      ctx.restore();
 
       // Controls hint
       if (frame < 300) {
