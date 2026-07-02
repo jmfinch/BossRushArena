@@ -222,6 +222,8 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         const nextPhase = boss.def.phases[boss.phase + 1];
         if (boss.hp / boss.maxHp <= nextPhase.hpThreshold) {
           boss.phase++;
+          boss.currentAttack = null;
+          boss.attackTimer = 0;
           boss.actionTimer = 60;
           boss.state.slamming = false;
           boss.state.doingVoidBurst = false;
