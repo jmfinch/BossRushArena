@@ -6,6 +6,10 @@ let musicNodes: AudioNode[] = [];
 let musicRunning = false;
 let stepCooldown = 0;
 let currentBossId = "";
+let _muted = false;
+
+export function setAudioMuted(v: boolean) { _muted = v; }
+export function getAudioMuted() { return _muted; }
 
 function getCtx(): AudioContext {
   if (!ctx) {
@@ -67,7 +71,7 @@ function noiseBuffer(duration: number): AudioBufferSourceNode {
 // ── Footstep ─────────────────────────────────────────────────────────────────
 
 export function playStep(isOnGround: boolean) {
-  if (!isOnGround) return;
+  if (_muted || !isOnGround) return;
   stepCooldown--;
   if (stepCooldown > 0) return;
   stepCooldown = 14; // frames between steps
@@ -96,6 +100,7 @@ export function playStep(isOnGround: boolean) {
 // ── Player shoot ──────────────────────────────────────────────────────────────
 
 export function playPlayerShoot() {
+  if (_muted) return;
   playOsc(880, "square", 0.12, 0.002, 0.01, 0.08, 220);
   playOsc(1200, "sawtooth", 0.06, 0.001, 0.005, 0.06, 400);
 }
@@ -103,6 +108,7 @@ export function playPlayerShoot() {
 // ── Boss shoot (general) ──────────────────────────────────────────────────────
 
 export function playBossShoot(bossId: string) {
+  if (_muted) return;
   switch (bossId) {
     case "sandworm":
       // Gritty rasp
@@ -142,6 +148,7 @@ export function playBossShoot(bossId: string) {
 // ── Hit sounds ────────────────────────────────────────────────────────────────
 
 export function playPlayerHit() {
+  if (_muted) return;
   const c = getCtx();
   const noise = noiseBuffer(0.12);
   const filt = c.createBiquadFilter();
@@ -159,6 +166,7 @@ export function playPlayerHit() {
 }
 
 export function playBossHit() {
+  if (_muted) return;
   playOsc(220, "square", 0.09, 0.001, 0.005, 0.05, 110);
 }
 
@@ -289,6 +297,7 @@ export function stopBossMusic() {
 // ── Victory fanfare ───────────────────────────────────────────────────────────
 
 export function playVictory() {
+  if (_muted) return;
   stopMusic();
   const c = getCtx();
   const g = c.createGain();

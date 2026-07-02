@@ -87,6 +87,7 @@ export default function App() {
             totalBosses={1}
             onVictory={handleSingleVictory}
             onGameOver={handleGameOver}
+            onExit={() => setScreen("select")}
           />
         </div>
       </div>
@@ -106,6 +107,7 @@ export default function App() {
             totalBosses={ALL_BOSSES.length}
             onVictory={() => handleRushVictory(rushHp)}
             onGameOver={handleGameOver}
+            onExit={() => setScreen("select")}
             playerHp={rushHp}
             onHpUpdate={setRushHp}
           />

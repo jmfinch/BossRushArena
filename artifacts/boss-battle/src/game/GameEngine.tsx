@@ -1,10 +1,31 @@
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback, useState } from "react";
 import { Player, BossState, Projectile } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
 import { drawBackground, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
 import { BossDefinition, createBossState } from "./bosses";
-import { playStep, playPlayerShoot, playBossShoot, playPlayerHit, playBossHit, startBossMusic, stopBossMusic, playVictory, resumeAudio } from "./audio";
+import { playStep, playPlayerShoot, playBossShoot, playPlayerHit, playBossHit, startBossMusic, stopBossMusic, playVictory, resumeAudio, setAudioMuted } from "./audio";
 
+// ── Keybind types ──────────────────────────────────────────────────────────────
+interface Keybinds { left: string; right: string; jump: string; shoot: string; }
+const DEFAULT_KEYBINDS: Keybinds = { left: "KeyA", right: "KeyD", jump: "Space", shoot: "KeyZ" };
+
+const KEY_LABEL: Record<string, string> = {
+  KeyA:"A",KeyB:"B",KeyC:"C",KeyD:"D",KeyE:"E",KeyF:"F",KeyG:"G",KeyH:"H",
+  KeyI:"I",KeyJ:"J",KeyK:"K",KeyL:"L",KeyM:"M",KeyN:"N",KeyO:"O",KeyP:"P",
+  KeyQ:"Q",KeyR:"R",KeyS:"S",KeyT:"T",KeyU:"U",KeyV:"V",KeyW:"W",KeyX:"X",
+  KeyY:"Y",KeyZ:"Z",
+  ArrowLeft:"← Left",ArrowRight:"→ Right",ArrowUp:"↑ Up",ArrowDown:"↓ Down",
+  Space:"Space",Tab:"Tab",Enter:"Enter",Escape:"Escape",
+  ShiftLeft:"L.Shift",ShiftRight:"R.Shift",
+  Digit0:"0",Digit1:"1",Digit2:"2",Digit3:"3",Digit4:"4",Digit5:"5",
+};
+const kl = (c: string) => KEY_LABEL[c] ?? c;
+
+const ACTION_LABELS: Record<keyof Keybinds, string> = {
+  left: "Move Left", right: "Move Right", jump: "Jump", shoot: "Shoot",
+};
+
+// ── Props ─────────────────────────────────────────────────────────────────────
 interface Props {
   bossDef: BossDefinition;
   isBossRush: boolean;
@@ -12,6 +33,7 @@ interface Props {
   totalBosses: number;
   onVictory: () => void;
   onGameOver: () => void;
+  onExit: () => void;
   playerHp?: number;
   onHpUpdate?: (hp: number) => void;
 }
@@ -21,7 +43,7 @@ type Keys = { left: boolean; right: boolean; up: boolean; jump: boolean; shoot: 
 let nextProjId = 1;
 function pid() { return nextProjId++; }
 
-export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, playerHp, onHpUpdate }: Props) {
+export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onExit, playerHp, onHpUpdate }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
   const keysRef = useRef<Keys>({ left: false, right: false, up: false, jump: false, shoot: false });
@@ -43,32 +65,60 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
   const projectilesRef = useRef<Projectile[]>([]);
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(null);
   const doneRef = useRef<boolean>(false);
-  const pausedRef = useRef<boolean>(false);
   const prevPlayerHpRef = useRef<number>(playerHp ?? PLAYER_MAX_HP);
   const prevBossHpRef = useRef<number>(bossDef.maxHp);
 
+  // ── UI state ─────────────────────────────────────────────────────────────────
+  const [paused, setPaused] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  const [keybinds, setKeybinds] = useState<Keybinds>(DEFAULT_KEYBINDS);
+  const [remapping, setRemapping] = useState<keyof Keybinds | null>(null);
+
+  // Refs synced to UI state (game loop reads these)
+  const pausedRef = useRef(false);
+  const keybindsRef = useRef<Keybinds>(DEFAULT_KEYBINDS);
+  const remappingRef = useRef<keyof Keybinds | null>(null);
+
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
+  useEffect(() => { keybindsRef.current = keybinds; }, [keybinds]);
+  useEffect(() => { setAudioMuted(!soundOn); }, [soundOn]);
+  useEffect(() => { remappingRef.current = remapping; }, [remapping]);
+
+  // ── Input handling ────────────────────────────────────────────────────────────
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    // Remapping capture
+    if (remappingRef.current !== null) {
+      e.preventDefault();
+      if (e.code === "Escape") { setRemapping(null); return; }
+      const action = remappingRef.current;
+      setKeybinds(prev => ({ ...prev, [action]: e.code }));
+      setRemapping(null);
+      return;
+    }
     resumeAudio();
     if (e.code === "Tab") {
       e.preventDefault();
-      pausedRef.current = !pausedRef.current;
+      setPaused(p => { if (p) setShowSettings(false); return !p; });
       return;
     }
     if (pausedRef.current) return;
     const k = keysRef.current;
-    if (e.code === "ArrowLeft" || e.code === "KeyA") k.left = true;
-    if (e.code === "ArrowRight" || e.code === "KeyD") k.right = true;
-    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") k.up = true;
-    if (e.code === "Space" || e.code === "KeyZ") k.shoot = true;
+    const kb = keybindsRef.current;
+    if (e.code === kb.left  || e.code === "ArrowLeft")  k.left  = true;
+    if (e.code === kb.right || e.code === "ArrowRight") k.right = true;
+    if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = true;
+    if (e.code === kb.shoot || e.code === "Space") k.shoot = true;
     if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
   }, []);
 
   const handleKeyUp = useCallback((e: KeyboardEvent) => {
     const k = keysRef.current;
-    if (e.code === "ArrowLeft" || e.code === "KeyA") k.left = false;
-    if (e.code === "ArrowRight" || e.code === "KeyD") k.right = false;
-    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") k.up = false;
-    if (e.code === "Space" || e.code === "KeyZ") k.shoot = false;
+    const kb = keybindsRef.current;
+    if (e.code === kb.left  || e.code === "ArrowLeft")  k.left  = false;
+    if (e.code === kb.right || e.code === "ArrowRight") k.right = false;
+    if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = false;
+    if (e.code === kb.shoot || e.code === "Space") k.shoot = false;
   }, []);
 
   useEffect(() => {
@@ -85,6 +135,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     return () => { stopBossMusic(); };
   }, [bossDef.id]);
 
+  // ── Game loop ─────────────────────────────────────────────────────────────────
   useEffect(() => {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
@@ -94,12 +145,11 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       const k = keysRef.current;
       const frame = frameRef.current;
 
-      if (k.left) { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
-      else if (k.right) { p.vel.x = PLAYER_SPEED; p.facing = 1; }
+      if (k.left)       { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
+      else if (k.right) { p.vel.x =  PLAYER_SPEED; p.facing =  1; }
       else p.vel.x *= 0.75;
 
       if ((k.left || k.right) && p.onGround) playStep(p.onGround);
-
       if (k.up && p.onGround) { p.vel.y = PLAYER_JUMP; p.onGround = false; }
 
       if (k.shoot && p.shootCooldown <= 0) {
@@ -121,7 +171,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
 
       p.onGround = false;
       if (p.pos.y + p.h >= FLOOR_Y) { p.pos.y = FLOOR_Y - p.h; p.vel.y = 0; p.onGround = true; }
-
       for (const plat of PLATFORMS) {
         if (p.pos.x + p.w > plat.x && p.pos.x < plat.x + plat.w &&
             p.vel.y >= 0 && p.pos.y + p.h >= plat.y && p.pos.y + p.h <= plat.y + plat.h + 12) {
@@ -160,7 +209,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         if (boss.hp / boss.maxHp <= nextPhase.hpThreshold) {
           boss.phase++;
           boss.actionTimer = 60;
-          // Clear special states on phase change
           boss.state.slamming = false;
           boss.state.doingVoidBurst = false;
         }
@@ -170,7 +218,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       if (boss.hp < prevBossHpRef.current) playBossHit();
       prevBossHpRef.current = boss.hp;
 
-      // ─── SANDWORM: Ground Slam state machine (phase 2 only) ──────────────────
+      // ─── SANDWORM: Ground Slam (phase 2 only) ────────────────────────────────
       if (boss.def.id === "sandworm" && boss.state.slamming && boss.phase >= 1) {
         boss.state.slamTimer = ((boss.state.slamTimer as number) ?? 0) + 1;
         const t = boss.state.slamTimer as number;
@@ -185,17 +233,14 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           }
           return;
         }
-
         if (boss.state.slamPhase === "windup") {
-          // Hold in place and charge — draw function shows glow
           if (t >= 80) {
             boss.state.slamPhase = "jump";
             boss.state.slamTimer = 0;
-            boss.vel.y = -24; // large upward launch
+            boss.vel.y = -24;
           }
           return;
         }
-
         if (boss.state.slamPhase === "jump") {
           boss.vel.y += GRAVITY * 1.6;
           boss.pos.y += boss.vel.y;
@@ -208,12 +253,10 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           }
           return;
         }
-
         if (boss.state.slamPhase === "shockwave") {
           const sw = boss.state.shockwave as ShockwaveState | null;
           if (sw) {
             sw.radius += 7;
-            // Check ring collision with player (only on ground)
             if (player.onGround && player.iframes <= 0) {
               const playerCX = player.pos.x + player.w / 2;
               const distFromRing = Math.abs(playerCX - sw.x) - sw.radius;
@@ -237,7 +280,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         }
       }
 
-      // ─── SHADOW GOLEM: Void Explosion state machine ───────────────────────────
+      // ─── SHADOW GOLEM: Void Explosion ────────────────────────────────────────
       if (boss.def.id === "shadow_golem" && boss.state.doingVoidBurst) {
         boss.state.voidBurstTimer = ((boss.state.voidBurstTimer as number) ?? 0) + 1;
         const t = boss.state.voidBurstTimer as number;
@@ -252,19 +295,15 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           }
           return;
         }
-
         if (boss.state.voidBurstPhase === "charge") {
-          // 3 seconds of glowing (180 frames)
           if (t >= 180) {
             boss.state.voidBurstPhase = "burst";
             boss.state.voidBurstTimer = 0;
           }
           return;
         }
-
         if (boss.state.voidBurstPhase === "burst") {
           if (t === 1) {
-            // Emit burst in all directions
             for (let i = 0; i < 20; i++) {
               const angle = (i / 20) * Math.PI * 2;
               projs.push({
@@ -274,7 +313,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
                 radius: 9, damage: 15, color: "#a78bfa", fromBoss: true, life: 200, type: "normal",
               });
             }
-            // Activate glowing floor for 8 seconds
             boss.state.floorGlowing = true;
             boss.state.floorGlowTimer = 480;
           }
@@ -289,20 +327,18 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         }
       }
 
-      // Shadow Golem: glowing floor damage
+      // Shadow Golem: floor damage (only on actual floor, not platforms)
       if (boss.def.id === "shadow_golem" && boss.state.floorGlowing) {
         boss.state.floorGlowTimer = ((boss.state.floorGlowTimer as number) ?? 0) - 1;
         if ((boss.state.floorGlowTimer as number) <= 0) boss.state.floorGlowing = false;
-        // 5 damage per second — only on the actual floor, not platforms
         const playerFeetY = player.pos.y + player.h;
         const isOnFloor = Math.abs(playerFeetY - FLOOR_Y) < 4;
-        if (isOnFloor && frame % 12 === 0 && player.iframes <= 0) {
+        if (isOnFloor && frameRef.current % 12 === 0 && player.iframes <= 0) {
           player.hp = Math.max(0, player.hp - 1);
-          if (player.hp <= 0) playPlayerHit();
         }
       }
 
-      // ─── Standard burrowing (Sandworm) ───────────────────────────────────────
+      // ─── Burrowing (Sandworm) ─────────────────────────────────────────────────
       if (boss.state.burrowing) {
         boss.state.burrowTimer = ((boss.state.burrowTimer as number) ?? 0) + 1;
         if ((boss.state.burrowTimer as number) < 45) {
@@ -325,7 +361,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         const target = boss.state.teleportTarget as { x: number; y: number };
         if (target) { boss.pos.x = target.x; boss.pos.y = Math.max(80, target.y); boss.state.teleporting = false; }
       }
-
       if (boss.state.swooping) {
         boss.vel.y = 4;
         if (boss.pos.y + boss.def.h >= FLOOR_Y) { boss.pos.y = FLOOR_Y - boss.def.h; boss.vel.y = -3; boss.state.swooping = false; }
@@ -345,7 +380,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       const minDist = 160;
       if (Math.abs(dx) > minDist) boss.vel.x = Math.sign(dx) * currentPhase.speed;
       else boss.vel.x *= 0.85;
-
       boss.pos.x += boss.vel.x;
       boss.pos.y += boss.vel.y;
       boss.pos.x = Math.max(0, Math.min(CANVAS_W - boss.def.w, boss.pos.x));
@@ -400,9 +434,9 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           const px = player.pos.x + player.w / 2, py = player.pos.y + player.h / 2;
           if (Math.hypot(p.pos.x - px, p.pos.y - py) < player.w / 2 + p.radius) {
             player.hp = Math.max(0, player.hp - p.damage); player.iframes = 40;
-            if (p.type === "fire" && Math.random() < 0.35) player.status = { type: "burn", duration: 120, damagePerFrame: 1 };
-            else if (p.type === "ice" && Math.random() < 0.3) player.status = { type: "freeze", duration: 100, damagePerFrame: 0.5 };
-            else if (p.type === "poison" && Math.random() < 0.4) player.status = { type: "poison", duration: 150, damagePerFrame: 0.8 };
+            if (p.type === "fire"   && Math.random() < 0.35) player.status = { type: "burn",   duration: 120, damagePerFrame: 1 };
+            else if (p.type === "ice"    && Math.random() < 0.3)  player.status = { type: "freeze", duration: 100, damagePerFrame: 0.5 };
+            else if (p.type === "poison" && Math.random() < 0.4)  player.status = { type: "poison", duration: 150, damagePerFrame: 0.8 };
             projs.splice(i, 1); continue;
           }
         }
@@ -417,16 +451,15 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       drawBackground(ctx, boss.def.bgGradient, frame);
 
-      // Shadow Golem glowing floor (draw before platforms so platforms appear on top)
+      // Shadow Golem glowing floor
       if (boss.def.id === "shadow_golem" && boss.state.floorGlowing) {
-        const floorTimer = boss.state.floorGlowTimer as number ?? 0;
-        const intensity = Math.min(1, Math.min(floorTimer / 60, (480 - (480 - floorTimer)) / 60 + 1));
-        drawGlowingFloor(ctx, Math.max(0, Math.min(1, floorTimer / 60)), frame);
+        const ft = boss.state.floorGlowTimer as number ?? 0;
+        drawGlowingFloor(ctx, Math.max(0, Math.min(1, ft / 60)), frame);
       }
 
       drawPlatforms(ctx);
 
-      // Sandworm slam warning during windup
+      // Sandworm windup warning
       if (boss.def.id === "sandworm" && boss.state.slamPhase === "windup") {
         const t = boss.state.slamTimer as number ?? 0;
         drawSlamWarning(ctx, boss.pos.x + boss.def.w / 2, Math.min(1, t / 40));
@@ -440,11 +473,11 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           if (Math.floor(boss.deathTimer / 4) % 2 === 0) ctx.filter = "brightness(3) saturate(0)";
         }
 
-        // Shadow Golem charge glow overlay
+        // Shadow Golem charge glow
         if (boss.def.id === "shadow_golem" && boss.state.voidBurstPhase === "charge") {
           const t = boss.state.voidBurstTimer as number ?? 0;
           const chargeAlpha = Math.min(0.7, t / 180 * 0.7);
-          const pulse = 0.8 + Math.sin(frameRef.current * 0.15) * 0.2;
+          const pulse = 0.8 + Math.sin(frame * 0.15) * 0.2;
           ctx.save();
           ctx.globalAlpha = chargeAlpha * pulse;
           ctx.fillStyle = "#a78bfa";
@@ -494,7 +527,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         ctx.restore();
       }
 
-      // Overlay
+      // Overlay text
       const ov = overlayRef.current;
       if (ov && ov.timer > 0) {
         drawOverlayText(ctx, ov.text, ov.sub, Math.min(1, ov.timer / 30));
@@ -510,83 +543,15 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "12px monospace";
         ctx.textAlign = "center";
-        ctx.fillText("WASD/Arrows: Move  |  W/Space: Jump  |  Z/Space: Shoot", CANVAS_W / 2, CANVAS_H - 24);
+        ctx.fillText("WASD/Arrows: Move  |  W/Space: Jump  |  Z/Space: Shoot  |  Tab: Pause", CANVAS_W / 2, CANVAS_H - 24);
         ctx.textAlign = "left";
         ctx.restore();
       }
     }
 
-    function drawPauseMenu() {
-      const canvas = canvasRef.current!;
-      const ctx = canvas.getContext("2d")!;
-      // Dim overlay
-      ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.62)";
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-      // Panel
-      const pw = 380, ph = 280, px = (CANVAS_W - pw) / 2, py = (CANVAS_H - ph) / 2;
-      ctx.fillStyle = "rgba(15,15,30,0.96)";
-      ctx.beginPath();
-      ctx.roundRect(px, py, pw, ph, 16);
-      ctx.fill();
-      ctx.strokeStyle = "#6366f1";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(px, py, pw, ph, 16);
-      ctx.stroke();
-
-      // Title
-      ctx.fillStyle = "#e0e7ff";
-      ctx.font = "bold 32px monospace";
-      ctx.textAlign = "center";
-      ctx.shadowColor = "#818cf8";
-      ctx.shadowBlur = 16;
-      ctx.fillText("⏸  PAUSED", CANVAS_W / 2, py + 54);
-      ctx.shadowBlur = 0;
-
-      // Divider
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(px + 24, py + 74);
-      ctx.lineTo(px + pw - 24, py + 74);
-      ctx.stroke();
-
-      // Controls list
-      const controls = [
-        ["TAB", "Resume game"],
-        ["WASD / Arrows", "Move"],
-        ["W / Space", "Jump"],
-        ["Z / Space", "Shoot"],
-      ];
-      ctx.font = "13px monospace";
-      ctx.textAlign = "left";
-      controls.forEach(([key, desc], i) => {
-        const ry = py + 104 + i * 38;
-        // Key badge
-        ctx.fillStyle = "#1e1b4b";
-        ctx.beginPath();
-        ctx.roundRect(px + 28, ry - 16, 130, 24, 6);
-        ctx.fill();
-        ctx.fillStyle = "#a5b4fc";
-        ctx.textAlign = "center";
-        ctx.fillText(key, px + 28 + 65, ry);
-        // Description
-        ctx.fillStyle = "#94a3b8";
-        ctx.textAlign = "left";
-        ctx.fillText(desc, px + 174, ry);
-      });
-
-      ctx.textAlign = "left";
-      ctx.restore();
-    }
-
     function gameLoop() {
       if (doneRef.current) return;
-
       if (pausedRef.current) {
-        drawPauseMenu();
         animRef.current = requestAnimationFrame(gameLoop);
         return;
       }
@@ -606,14 +571,12 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         stopBossMusic();
         playVictory();
       }
-
       if (boss.deathTimer >= 90 && !doneRef.current) {
         doneRef.current = true;
         onHpUpdate?.(player.hp);
         onVictory();
         return;
       }
-
       if (player.hp <= 0 && !doneRef.current) {
         if (!overlayRef.current) {
           overlayRef.current = { text: "DEFEATED!", sub: "You fell in battle...", timer: 120 };
@@ -630,14 +593,178 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     return () => { cancelAnimationFrame(animRef.current); };
   }, [bossDef, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onHpUpdate, playerHp]);
 
+  // ── Pause overlay handlers ────────────────────────────────────────────────────
+  const handleResume = () => { setPaused(false); setShowSettings(false); };
+
+  const handleExit = () => {
+    doneRef.current = true;
+    cancelAnimationFrame(animRef.current);
+    stopBossMusic();
+    onExit();
+  };
+
+  // ── Render ────────────────────────────────────────────────────────────────────
   return (
-    <canvas
-      ref={canvasRef}
-      width={CANVAS_W}
-      height={CANVAS_H}
-      onClick={resumeAudio}
-      style={{ display: "block", width: "100%", height: "100%", imageRendering: "auto" }}
-      tabIndex={0}
-    />
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <canvas
+        ref={canvasRef}
+        width={CANVAS_W}
+        height={CANVAS_H}
+        onClick={resumeAudio}
+        style={{ display: "block", width: "100%", height: "100%", imageRendering: "auto" }}
+        tabIndex={0}
+      />
+
+      {paused && (
+        <div style={{
+          position: "absolute", inset: 0,
+          background: "rgba(0,0,0,0.65)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          backdropFilter: "blur(3px)",
+        }}>
+          <div style={{
+            background: "rgba(10,8,25,0.97)",
+            border: "2px solid #6366f1",
+            borderRadius: 18,
+            width: 420,
+            padding: "32px 36px 28px",
+            boxShadow: "0 0 48px rgba(99,102,241,0.35)",
+            fontFamily: "monospace",
+            color: "#e0e7ff",
+          }}>
+            {!showSettings ? (
+              /* ── Main pause menu ── */
+              <>
+                <div style={{ textAlign: "center", marginBottom: 24 }}>
+                  <div style={{ fontSize: 28, fontWeight: "bold", letterSpacing: 2, color: "#c7d2fe", textShadow: "0 0 20px #818cf8" }}>
+                    ⏸ PAUSED
+                  </div>
+                  <div style={{ marginTop: 8, height: 1, background: "linear-gradient(90deg, transparent, #6366f1, transparent)" }} />
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <PauseBtn color="#6366f1" hoverColor="#4f46e5" onClick={handleResume}>
+                    ▶ Resume
+                  </PauseBtn>
+                  <PauseBtn color="#374151" hoverColor="#1f2937" onClick={() => setShowSettings(true)}>
+                    ⚙ Settings
+                  </PauseBtn>
+                  <PauseBtn color="#7f1d1d" hoverColor="#991b1b" onClick={handleExit}>
+                    ✕ Exit to Menu
+                  </PauseBtn>
+                </div>
+
+                <div style={{ marginTop: 18, textAlign: "center", color: "#4b5563", fontSize: 11 }}>
+                  Press Tab to resume
+                </div>
+              </>
+            ) : (
+              /* ── Settings panel ── */
+              <>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
+                  <button
+                    onClick={() => setShowSettings(false)}
+                    style={{ background: "none", border: "none", color: "#818cf8", cursor: "pointer", fontSize: 20, lineHeight: 1, padding: 0 }}
+                  >
+                    ←
+                  </button>
+                  <div style={{ fontSize: 20, fontWeight: "bold", color: "#c7d2fe", letterSpacing: 1 }}>Settings</div>
+                </div>
+
+                {/* Sound toggle */}
+                <div style={{ marginBottom: 20 }}>
+                  <div style={{ fontSize: 11, color: "#6b7280", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>Sound</div>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between",
+                    background: "#111827", borderRadius: 10, padding: "10px 14px" }}>
+                    <span style={{ fontSize: 13, color: "#cbd5e1" }}>🔊 Sound Effects & Music</span>
+                    <button
+                      onClick={() => setSoundOn(v => !v)}
+                      style={{
+                        background: soundOn ? "#6366f1" : "#374151",
+                        border: "none", borderRadius: 20, cursor: "pointer",
+                        width: 44, height: 24, position: "relative", transition: "background 0.2s",
+                      }}
+                    >
+                      <div style={{
+                        position: "absolute", top: 3,
+                        left: soundOn ? 22 : 4,
+                        width: 18, height: 18,
+                        background: "#fff", borderRadius: "50%",
+                        transition: "left 0.15s",
+                      }} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Keybinds */}
+                <div>
+                  <div style={{ fontSize: 11, color: "#6b7280", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>Keybinds</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {(Object.keys(keybinds) as (keyof Keybinds)[]).map(action => (
+                      <div key={action} style={{
+                        display: "flex", alignItems: "center", justifyContent: "space-between",
+                        background: "#111827", borderRadius: 8, padding: "8px 12px",
+                      }}>
+                        <span style={{ fontSize: 12, color: "#94a3b8" }}>{ACTION_LABELS[action]}</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <div style={{
+                            background: "#1e1b4b", border: `1px solid ${remapping === action ? "#f59e0b" : "#4338ca"}`,
+                            borderRadius: 6, padding: "3px 10px",
+                            fontSize: 12, color: remapping === action ? "#fde68a" : "#a5b4fc",
+                            minWidth: 72, textAlign: "center",
+                          }}>
+                            {remapping === action ? "Press a key…" : kl(keybinds[action])}
+                          </div>
+                          <button
+                            onClick={() => setRemapping(remapping === action ? null : action)}
+                            style={{
+                              background: remapping === action ? "#78350f" : "#1e3a5f",
+                              border: "none", borderRadius: 6, cursor: "pointer",
+                              color: "#93c5fd", fontSize: 11, padding: "3px 8px",
+                            }}
+                          >
+                            {remapping === action ? "Cancel" : "Change"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 8, fontSize: 10, color: "#4b5563", textAlign: "center" }}>
+                    Arrow keys always work as a fallback
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Small reusable button ─────────────────────────────────────────────────────
+function PauseBtn({ children, onClick, color, hoverColor }: {
+  children: React.ReactNode;
+  onClick: () => void;
+  color: string;
+  hoverColor: string;
+}) {
+  const [hov, setHov] = React.useState(false);
+  return (
+    <button
+      onClick={onClick}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{
+        background: hov ? hoverColor : color,
+        border: "none", borderRadius: 10, cursor: "pointer",
+        color: "#f1f5f9", fontFamily: "monospace", fontWeight: "bold",
+        fontSize: 15, padding: "13px 0", width: "100%",
+        transition: "background 0.15s",
+        letterSpacing: 1,
+      }}
+    >
+      {children}
+    </button>
   );
 }
