@@ -4,7 +4,7 @@ import { ALL_BOSSES } from "./game/bosses";
 import { BossDefinition } from "./game/types";
 import { PLAYER_MAX_HP } from "./game/constants";
 
-type Screen = "menu" | "select" | "fight" | "bossrush" | "victory" | "gameover" | "rush_victory";
+type Screen = "menu" | "select" | "fight" | "bossrush" | "victory" | "gameover" | "rush_victory" | "exited";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("menu");
@@ -87,7 +87,7 @@ export default function App() {
             totalBosses={1}
             onVictory={handleSingleVictory}
             onGameOver={handleGameOver}
-            onExit={() => setScreen("select")}
+            onExit={() => setScreen("exited")}
           />
         </div>
       </div>
@@ -107,10 +107,46 @@ export default function App() {
             totalBosses={ALL_BOSSES.length}
             onVictory={() => handleRushVictory(rushHp)}
             onGameOver={handleGameOver}
-            onExit={() => setScreen("select")}
+            onExit={() => setScreen("exited")}
             playerHp={rushHp}
             onHpUpdate={setRushHp}
           />
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === "exited") {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center" style={{ background: "linear-gradient(135deg, #0f0121 0%, #020617 50%, #0f0121 100%)" }}>
+        <div style={{
+          textAlign: "center",
+          fontFamily: "monospace",
+        }}>
+          <p style={{ color: "#94a3b8", fontSize: 14, letterSpacing: 3, textTransform: "uppercase", marginBottom: 16 }}>
+            Game Ended
+          </p>
+          <button
+            onClick={() => setScreen("menu")}
+            style={{
+              background: "#6366f1",
+              border: "none",
+              borderRadius: 12,
+              color: "#f1f5f9",
+              cursor: "pointer",
+              fontFamily: "monospace",
+              fontWeight: "bold",
+              fontSize: 18,
+              letterSpacing: 2,
+              padding: "16px 48px",
+              boxShadow: "0 0 32px rgba(99,102,241,0.5)",
+              transition: "background 0.15s",
+            }}
+            onMouseEnter={e => (e.currentTarget.style.background = "#4f46e5")}
+            onMouseLeave={e => (e.currentTarget.style.background = "#6366f1")}
+          >
+            Continue
+          </button>
         </div>
       </div>
     );
