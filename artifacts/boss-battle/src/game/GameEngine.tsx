@@ -221,6 +221,9 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
               boss.state.shockwave = null;
               boss.state.slamPhase = "center";
               boss.state.slamTimer = 0;
+              boss.currentAttack = null;
+              boss.attackTimer = 0;
+              boss.actionTimer = 80;
             }
           }
           return;
@@ -271,6 +274,9 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
           if (t >= 40) {
             boss.state.doingVoidBurst = false;
             boss.state.voidBurstPhase = "done";
+            boss.currentAttack = null;
+            boss.attackTimer = 0;
+            boss.actionTimer = 80;
           }
           return;
         }
@@ -342,7 +348,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         boss.attackTimer++;
         const attack = currentPhase.attacks.find(a => a.name === boss.currentAttack);
         if (attack && boss.attackTimer >= attack.duration) {
-          boss.currentAttack = null; boss.attackTimer = 0; boss.actionTimer = boss.actionCooldown;
+          boss.currentAttack = null; boss.attackTimer = 0; boss.actionTimer = 40 + Math.random() * 30;
         }
       } else {
         boss.actionTimer--;
