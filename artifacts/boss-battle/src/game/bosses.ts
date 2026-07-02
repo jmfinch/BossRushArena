@@ -310,7 +310,7 @@ const dragonDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: numbe
 };
 
 function fireBreathTick(boss: BossState, player: Player, projectiles: Projectile[], _frame: number, fromHeads: boolean) {
-  if (boss.attackTimer % 4 !== 0) return;
+  if (boss.attackTimer % 5 !== 0) return;
   const cx = boss.pos.x + boss.def.w / 2;
   const cy = boss.pos.y + boss.def.h * 0.3;
   const heads = fromHeads ? [-52, 0, 52] : [0];
@@ -322,16 +322,16 @@ function fireBreathTick(boss: BossState, player: Player, projectiles: Projectile
     const dx = tx - hx;
     const dy = ty - hy;
     const dist = Math.hypot(dx, dy) || 1;
-    const spd = 9;
+    const spd = 4.5; // slower so player can dodge
     const vx = (dx / dist) * spd;
     const vy = (dy / dist) * spd;
     for (let i = -1; i <= 1; i++) {
       projectiles.push({
         id: pid(),
         pos: { x: hx, y: hy },
-        vel: { x: vx + i * 1.2, y: vy + i * 0.6 },
+        vel: { x: vx + i * 0.9, y: vy + i * 0.4 },
         radius: 18, damage: 12, color: i === 0 ? "#f97316" : "#fb923c",
-        fromBoss: true, life: 110, type: "fire",
+        fromBoss: true, life: 65, type: "fire", // short life = limited range
       });
     }
   }
@@ -353,7 +353,7 @@ export const dragonTyrant: BossDefinition = {
       attacks: [
         {
           name: "fireBreath",
-          duration: 300, cooldown: 600, lastUsed: -999,
+          duration: 180, cooldown: 600, lastUsed: -999,
           execute(_boss, _player, _projs) { /* continuous via tick */ },
           tick(boss, player, projectiles, frame) {
             fireBreathTick(boss, player, projectiles, frame, false);
@@ -376,7 +376,7 @@ export const dragonTyrant: BossDefinition = {
       attacks: [
         {
           name: "tripleFireBreath",
-          duration: 300, cooldown: 600, lastUsed: -999,
+          duration: 180, cooldown: 600, lastUsed: -999,
           execute(_boss, _player, _projs) { /* continuous via tick */ },
           tick(boss, player, projectiles, frame) {
             fireBreathTick(boss, player, projectiles, frame, true);
