@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { Player, BossState, Projectile, FloatingText } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
-import { drawBackground, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
+import { drawBackground, drawForestBackground, drawOceanBackground, drawBomb, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
 import { BossDefinition, createBossState } from "./bosses";
 import { playStep, playPlayerShoot, playBossShoot, playPlayerHit, playBossHit, startBossMusic, stopBossMusic, playVictory, resumeAudio, setAudioMuted } from "./audio";
 
@@ -38,7 +38,7 @@ interface Props {
   onHpUpdate?: (hp: number) => void;
 }
 
-type Keys = { left: boolean; right: boolean; up: boolean; jump: boolean; shoot: boolean; };
+type Keys = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; shoot: boolean; };
 
 let nextProjId = 1;
 function pid() { return nextProjId++; }
@@ -47,11 +47,11 @@ let nextFtId = 1;
 export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onExit, playerHp, onHpUpdate }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
-  const keysRef = useRef<Keys>({ left: false, right: false, up: false, jump: false, shoot: false });
+  const keysRef = useRef<Keys>({ left: false, right: false, up: false, down: false, jump: false, shoot: false });
   const frameRef = useRef<number>(0);
 
   const playerRef = useRef<Player>({
-    pos: { x: 80, y: FLOOR_Y - 48 },
+    pos: { x: 80, y: bossDef.arena === "ocean" ? CANVAS_H / 2 - 22 : FLOOR_Y - 48 },
     vel: { x: 0, y: 0 },
     w: 28, h: 44,
     hp: playerHp ?? PLAYER_MAX_HP,
@@ -110,6 +110,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     if (e.code === kb.left  || e.code === "ArrowLeft")  k.left  = true;
     if (e.code === kb.right || e.code === "ArrowRight") k.right = true;
     if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = true;
+    if (e.code === "ArrowDown" || e.code === "KeyS") k.down = true;
     if (e.code === kb.shoot || e.code === "Space") k.shoot = true;
     if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
   }, []);
@@ -120,6 +121,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     if (e.code === kb.left  || e.code === "ArrowLeft")  k.left  = false;
     if (e.code === kb.right || e.code === "ArrowRight") k.right = false;
     if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = false;
+    if (e.code === "ArrowDown" || e.code === "KeyS") k.down = false;
     if (e.code === kb.shoot || e.code === "Space") k.shoot = false;
   }, []);
 
@@ -147,12 +149,37 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       const k = keysRef.current;
       const frame = frameRef.current;
 
-      if (k.left)       { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
-      else if (k.right) { p.vel.x =  PLAYER_SPEED; p.facing =  1; }
-      else p.vel.x *= 0.75;
-
-      if ((k.left || k.right) && p.onGround) playStep(p.onGround);
-      if (k.up && p.onGround) { p.vel.y = PLAYER_JUMP; p.onGround = false; }
+      if (bossDef.arena === "ocean") {
+        // ── SWIMMING MODE ──────────────────────────────────────────────────────
+        if (k.left)       { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
+        else if (k.right) { p.vel.x =  PLAYER_SPEED; p.facing =  1; }
+        else p.vel.x *= 0.82;
+        if (k.up)         p.vel.y = -PLAYER_SPEED;
+        else if (k.down)  p.vel.y =  PLAYER_SPEED;
+        else p.vel.y *= 0.88;
+        p.pos.x += p.vel.x; p.pos.y += p.vel.y;
+        p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
+        p.pos.y = Math.max(0, Math.min(CANVAS_H - p.h - 30, p.pos.y));
+        p.onGround = false;
+      } else {
+        // ── NORMAL LAND MOVEMENT ───────────────────────────────────────────────
+        if (k.left)       { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
+        else if (k.right) { p.vel.x =  PLAYER_SPEED; p.facing =  1; }
+        else p.vel.x *= 0.75;
+        if ((k.left || k.right) && p.onGround) playStep(p.onGround);
+        if (k.up && p.onGround) { p.vel.y = PLAYER_JUMP; p.onGround = false; }
+        p.vel.y += GRAVITY;
+        p.pos.x += p.vel.x; p.pos.y += p.vel.y;
+        p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
+        p.onGround = false;
+        if (p.pos.y + p.h >= FLOOR_Y) { p.pos.y = FLOOR_Y - p.h; p.vel.y = 0; p.onGround = true; }
+        for (const plat of PLATFORMS) {
+          if (p.pos.x + p.w > plat.x && p.pos.x < plat.x + plat.w &&
+              p.vel.y >= 0 && p.pos.y + p.h >= plat.y && p.pos.y + p.h <= plat.y + plat.h + 12) {
+            p.pos.y = plat.y - p.h; p.vel.y = 0; p.onGround = true;
+          }
+        }
+      }
 
       if (k.shoot && p.shootCooldown <= 0) {
         p.shootCooldown = SHOOT_COOLDOWN;
@@ -165,20 +192,6 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         playPlayerShoot();
       }
       if (p.shootCooldown > 0) p.shootCooldown--;
-
-      p.vel.y += GRAVITY;
-      p.pos.x += p.vel.x;
-      p.pos.y += p.vel.y;
-      p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
-
-      p.onGround = false;
-      if (p.pos.y + p.h >= FLOOR_Y) { p.pos.y = FLOOR_Y - p.h; p.vel.y = 0; p.onGround = true; }
-      for (const plat of PLATFORMS) {
-        if (p.pos.x + p.w > plat.x && p.pos.x < plat.x + plat.w &&
-            p.vel.y >= 0 && p.pos.y + p.h >= plat.y && p.pos.y + p.h <= plat.y + plat.h + 12) {
-          p.pos.y = plat.y - p.h; p.vel.y = 0; p.onGround = true;
-        }
-      }
 
       if (p.iframes > 0) p.iframes--;
 
@@ -382,23 +395,88 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         if (boss.pos.y + boss.def.h >= FLOOR_Y) { boss.pos.y = FLOOR_Y - boss.def.h; boss.vel.y = -3; boss.state.swooping = false; }
       }
 
-      // Gravity
-      if (boss.pos.y + boss.def.h < FLOOR_Y && !boss.state.burrowing) {
-        boss.vel.y += GRAVITY * 0.4;
-      } else if (!boss.state.swooping) {
-        boss.pos.y = FLOOR_Y - boss.def.h;
-        boss.vel.y = 0;
+      const currentPhase = boss.def.phases[boss.phase];
+
+      // ── UKKO: Forest Guardian (stationary) ───────────────────────────────────
+      if (boss.def.id === "ukko") {
+        if (!boss.state.ukkoInitialized) {
+          boss.pos.x = CANVAS_W - boss.def.w - 50;
+          boss.pos.y = FLOOR_Y - boss.def.h;
+          boss.vel.x = 0; boss.vel.y = 0;
+          boss.state.ukkoInitialized = true;
+          boss.state.bombs = [];
+          boss.state.bombTimer = 0;
+        }
+        // Bomb spawning every 30s
+        boss.state.bombTimer = ((boss.state.bombTimer as number) ?? 0) + 1;
+        if ((boss.state.bombTimer as number) > 0 && (boss.state.bombTimer as number) % 1800 === 0) {
+          (boss.state.bombs as Array<{x: number; y: number; id: number}>).push({
+            x: 80 + Math.random() * (CANVAS_W - 200), y: FLOOR_Y - 30, id: frame,
+          });
+        }
+        // Phase 2 arena slam
+        if (boss.state.ukkoSlamming) {
+          boss.state.ukkoSlamTimer = ((boss.state.ukkoSlamTimer as number) ?? 0) + 1;
+          const originX = CANVAS_W - boss.def.w - 50;
+          const originY = FLOOR_Y - boss.def.h;
+          if (boss.state.ukkoSlamPhase === "descend") {
+            const tdx = CANVAS_W / 2 - boss.def.w / 2 - boss.pos.x;
+            boss.pos.x += Math.sign(tdx) * Math.min(Math.abs(tdx), 6);
+            boss.pos.y = Math.min(FLOOR_Y - boss.def.h, boss.pos.y + 4);
+            if (boss.pos.y >= FLOOR_Y - boss.def.h && Math.abs(tdx) < 20) {
+              boss.state.ukkoSlamPhase = "slam"; boss.state.ukkoSlamTimer = 0;
+              boss.state.shockwave = { x: boss.pos.x + boss.def.w / 2, y: FLOOR_Y, radius: 10, maxRadius: 500 } as ShockwaveState;
+            }
+          } else if (boss.state.ukkoSlamPhase === "slam") {
+            const sw2 = boss.state.shockwave as ShockwaveState | null;
+            if (sw2) {
+              sw2.radius += 8;
+              if (player.onGround && player.iframes <= 0) {
+                const distR = Math.abs((player.pos.x + player.w / 2) - sw2.x) - sw2.radius;
+                if (Math.abs(distR) < 36) { player.hp = Math.max(0, player.hp - 40); player.iframes = 50; }
+              }
+              if (sw2.radius >= sw2.maxRadius) { boss.state.shockwave = null; boss.state.ukkoSlamPhase = "ascend"; boss.state.ukkoSlamTimer = 0; }
+            }
+          } else if (boss.state.ukkoSlamPhase === "ascend") {
+            boss.pos.y = Math.max(originY, boss.pos.y - 4);
+            const adx = originX - boss.pos.x;
+            boss.pos.x += Math.sign(adx) * Math.min(Math.abs(adx), 4);
+            if (boss.pos.y <= originY) {
+              boss.state.ukkoSlamming = false; boss.state.ukkoSlamPhase = null;
+              boss.currentAttack = null; boss.attackTimer = 0; boss.actionTimer = 80;
+            }
+          }
+          if (boss.state.ukkoSlamPhase !== "ascend") return; // pause attack logic during slam
+        }
       }
 
-      // Chase player
-      const currentPhase = boss.def.phases[boss.phase];
-      const dx = (player.pos.x + player.w / 2) - (boss.pos.x + boss.def.w / 2);
-      const minDist = 160;
-      if (Math.abs(dx) > minDist) boss.vel.x = Math.sign(dx) * currentPhase.speed;
-      else boss.vel.x *= 0.85;
-      boss.pos.x += boss.vel.x;
-      boss.pos.y += boss.vel.y;
-      boss.pos.x = Math.max(0, Math.min(CANVAS_W - boss.def.w, boss.pos.x));
+      // Gravity (skip for stationary forest bosses)
+      if (boss.def.arena !== "forest") {
+        if (boss.pos.y + boss.def.h < FLOOR_Y && !boss.state.burrowing) {
+          boss.vel.y += GRAVITY * 0.4;
+        } else if (!boss.state.swooping) {
+          boss.pos.y = FLOOR_Y - boss.def.h;
+          boss.vel.y = 0;
+        }
+      }
+
+      // Chase player (skip for stationary forest bosses; ocean bosses also track Y)
+      if (boss.def.arena !== "forest") {
+        const dx = (player.pos.x + player.w / 2) - (boss.pos.x + boss.def.w / 2);
+        const minDist = 160;
+        if (Math.abs(dx) > minDist) boss.vel.x = Math.sign(dx) * currentPhase.speed;
+        else boss.vel.x *= 0.85;
+        if (boss.def.arena === "ocean") {
+          // swim toward player's Y too
+          const dy = (player.pos.y + player.h / 2) - (boss.pos.y + boss.def.h / 2);
+          if (Math.abs(dy) > 80) boss.vel.y = Math.sign(dy) * (currentPhase.speed * 0.6);
+          else boss.vel.y *= 0.9;
+          boss.pos.y = Math.max(20, Math.min(CANVAS_H - boss.def.h - 20, boss.pos.y + boss.vel.y));
+        }
+        boss.pos.x += boss.vel.x;
+        boss.pos.y += boss.def.arena !== "ocean" ? boss.vel.y : 0; // ocean Y already applied
+        boss.pos.x = Math.max(0, Math.min(CANVAS_W - boss.def.w, boss.pos.x));
+      }
 
       // Attack logic
       if (boss.currentAttack) {
@@ -472,7 +550,54 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
             if (p.type === "fire"   && Math.random() < 0.6) player.status = { type: "burn",   duration: 300, damagePerFrame: 1 };
             else if (p.type === "ice"    && Math.random() < 0.3)  player.status = { type: "freeze", duration: 100, damagePerFrame: 0.5 };
             else if (p.type === "poison" && Math.random() < 0.4)  player.status = { type: "poison", duration: 150, damagePerFrame: 0.8 };
-            projs.splice(i, 1); continue;
+            else if (p.type === "web") { player.vel.x *= 0.25; player.vel.y *= 0.25; } // Arachnia: snare
+            if (!p.minionHp) { projs.splice(i, 1); continue; } // minions persist until killed
+          }
+        }
+      }
+
+      // ── Minion chasing (persistent fromBoss projectiles with minionHp) ────────
+      for (const p of projs) {
+        if (p.fromBoss && p.minionHp !== undefined) {
+          const dx = (player.pos.x + player.w / 2) - p.pos.x;
+          p.vel.x = Math.sign(dx) * 2.2;
+          p.pos.y = FLOOR_Y - p.radius; p.vel.y = 0;
+          p.life = Math.max(p.life, 1); // never expire
+        }
+      }
+
+      // ── Player bullets vs minions ─────────────────────────────────────────────
+      for (let i = projs.length - 1; i >= 0; i--) {
+        const m = projs[i];
+        if (!m.fromBoss || m.minionHp === undefined) continue;
+        for (let j = projs.length - 1; j >= 0; j--) {
+          if (j === i) continue;
+          const b = projs[j];
+          if (b.fromBoss) continue;
+          if (Math.hypot(m.pos.x - b.pos.x, m.pos.y - b.pos.y) < m.radius + b.radius) {
+            m.minionHp! -= b.damage;
+            floatingTextsRef.current.push({ id: nextFtId++, x: m.pos.x, y: m.pos.y - 14, text: `-${b.damage}`, color: "#fde68a", life: 45, maxLife: 45 });
+            projs.splice(j, 1); if (j < i) i--;
+            if (m.minionHp! <= 0) { const mi = projs.indexOf(m); if (mi >= 0) projs.splice(mi, 1); }
+            break;
+          }
+        }
+      }
+
+      // ── Bombs: player bullets hitting Ukko's placed bombs ────────────────────
+      if (boss.def.id === "ukko" && boss.state.bombs) {
+        const bombs = boss.state.bombs as Array<{x: number; y: number; id: number}>;
+        for (let bi = bombs.length - 1; bi >= 0; bi--) {
+          const bomb = bombs[bi];
+          for (let pi = projs.length - 1; pi >= 0; pi--) {
+            const pb = projs[pi];
+            if (pb.fromBoss) continue;
+            if (Math.hypot(pb.pos.x - bomb.x, pb.pos.y - bomb.y) < 18 + pb.radius) {
+              boss.hp = Math.max(0, boss.hp - 100); boss.iframes = 20;
+              floatingTextsRef.current.push({ id: nextFtId++, x: bomb.x, y: bomb.y - 24, text: `-100 💥`, color: "#ef4444", life: 70, maxLife: 70 });
+              bombs.splice(bi, 1); projs.splice(pi, 1);
+              break;
+            }
           }
         }
       }
@@ -484,7 +609,9 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       const frame = frameRef.current;
 
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-      drawBackground(ctx, boss.def.bgGradient, frame);
+      if (boss.def.arena === "forest") drawForestBackground(ctx, frame);
+      else if (boss.def.arena === "ocean") drawOceanBackground(ctx, frame);
+      else drawBackground(ctx, boss.def.bgGradient, frame);
 
       // Shadow Golem glowing floor
       if (boss.def.id === "shadow_golem" && boss.state.floorGlowing) {
@@ -492,7 +619,13 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         drawGlowingFloor(ctx, Math.max(0, Math.min(1, ft / 60)), frame);
       }
 
-      drawPlatforms(ctx);
+      if (boss.def.arena !== "ocean") drawPlatforms(ctx);
+
+      // Ukko bombs
+      if (boss.def.id === "ukko" && boss.state.bombs) {
+        const ub = boss.state.bombs as Array<{x: number; y: number; id: number}>;
+        for (const bomb of ub) drawBomb(ctx, bomb.x, bomb.y, frame);
+      }
 
       // Sandworm windup warning
       if (boss.def.id === "sandworm" && boss.state.slamPhase === "windup") {
@@ -599,7 +732,10 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         ctx.fillStyle = "#cbd5e1";
         ctx.font = "12px monospace";
         ctx.textAlign = "center";
-        ctx.fillText("WASD/Arrows: Move  |  W/Space: Jump  |  Z/Space: Shoot  |  Tab: Pause", CANVAS_W / 2, CANVAS_H - 24);
+        const hint = boss.def.arena === "ocean"
+          ? "A/D: Swim  |  W/S: Up/Down  |  Space: Shoot  |  Tab: Pause"
+          : "WASD/Arrows: Move  |  W/Space: Jump  |  Z/Space: Shoot  |  Tab: Pause";
+        ctx.fillText(hint, CANVAS_W / 2, CANVAS_H - 24);
         ctx.textAlign = "left";
         ctx.restore();
       }

@@ -23,6 +23,199 @@ export function drawBackground(ctx: CanvasRenderingContext2D, gradient: [string,
   ctx.restore();
 }
 
+export function drawForestBackground(ctx: CanvasRenderingContext2D, frame: number) {
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+  sky.addColorStop(0, "#0a2e0a");
+  sky.addColorStop(0.5, "#0d3a0d");
+  sky.addColorStop(1, "#061406");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Distant background trees (large, dark)
+  ctx.save();
+  for (let i = 0; i < 14; i++) {
+    const tx = (i * 71) % CANVAS_W;
+    const th = 140 + (i % 4) * 30;
+    const tw = 38 + (i % 3) * 12;
+    const sway = Math.sin(frame * 0.025 + i * 0.8) * 2;
+    ctx.fillStyle = "#0c2808";
+    ctx.beginPath();
+    ctx.ellipse(tx + sway, FLOOR_Y - th, tw, th * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Trunk
+    ctx.fillStyle = "#1a0e05";
+    ctx.fillRect(tx - 5 + sway, FLOOR_Y - 55, 10, 55);
+  }
+
+  // Mid-ground trees (slightly brighter)
+  for (let i = 0; i < 8; i++) {
+    const tx = 30 + (i * 130);
+    const th = 100 + (i % 3) * 20;
+    const sway = Math.sin(frame * 0.03 + i * 1.1) * 3;
+    ctx.fillStyle = "#153d0e";
+    ctx.beginPath();
+    ctx.ellipse(tx + sway, FLOOR_Y - th + 10, 30, th * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1e0e05";
+    ctx.fillRect(tx - 4 + sway, FLOOR_Y - 40, 8, 40);
+  }
+
+  // Floating fireflies/motes
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 20; i++) {
+    const fx = ((i * 173 + frame * 0.6) % CANVAS_W);
+    const fy = 80 + ((i * 97 + frame * 0.4) % (FLOOR_Y - 120));
+    const glow = 0.4 + Math.sin(frame * 0.08 + i) * 0.4;
+    ctx.globalAlpha = glow * 0.6;
+    ctx.fillStyle = "#86efac";
+    ctx.shadowColor = "#86efac";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+
+  // Ground with grass
+  const gGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
+  gGrad.addColorStop(0, "#1a4a0a");
+  gGrad.addColorStop(0.3, "#0d2606");
+  gGrad.addColorStop(1, "#050e02");
+  ctx.fillStyle = gGrad;
+  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  // Grass blades
+  ctx.strokeStyle = "#2d6a12";
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 40; i++) {
+    const gx = (i * 24) % CANVAS_W;
+    const gh = 8 + (i % 4) * 4;
+    const gsway = Math.sin(frame * 0.04 + i) * 3;
+    ctx.beginPath();
+    ctx.moveTo(gx, FLOOR_Y);
+    ctx.quadraticCurveTo(gx + gsway, FLOOR_Y - gh * 0.5, gx + gsway * 1.5, FLOOR_Y - gh);
+    ctx.stroke();
+  }
+  // Floor line
+  ctx.fillStyle = "#4ade80";
+  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
+  ctx.restore();
+}
+
+export function drawOceanBackground(ctx: CanvasRenderingContext2D, frame: number) {
+  // Deep ocean gradient
+  const ocean = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+  ocean.addColorStop(0, "#011828");
+  ocean.addColorStop(0.4, "#012a42");
+  ocean.addColorStop(1, "#001018");
+  ctx.fillStyle = ocean;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Light shafts from surface
+  ctx.save();
+  for (let i = 0; i < 6; i++) {
+    const lx = 80 + i * 150 + Math.sin(frame * 0.02 + i) * 20;
+    const lightGrad = ctx.createLinearGradient(lx, 0, lx + 40, CANVAS_H * 0.8);
+    lightGrad.addColorStop(0, "rgba(56,189,248,0.12)");
+    lightGrad.addColorStop(1, "rgba(56,189,248,0)");
+    ctx.fillStyle = lightGrad;
+    ctx.beginPath();
+    ctx.moveTo(lx, 0);
+    ctx.lineTo(lx + 40, CANVAS_H * 0.8);
+    ctx.lineTo(lx + 20, CANVAS_H * 0.8);
+    ctx.lineTo(lx - 20, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Floating particles / bubbles
+  for (let i = 0; i < 30; i++) {
+    const bx = (i * 137) % CANVAS_W;
+    const by = ((i * 93 + frame * 0.5) % CANVAS_H);
+    const br = 1 + (i % 4) * 0.8;
+    ctx.globalAlpha = 0.2 + (i % 3) * 0.1;
+    ctx.fillStyle = "#7dd3fc";
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Seaweed on ocean floor
+  ctx.strokeStyle = "#065f46";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 18; i++) {
+    const wx = 20 + i * 54;
+    const wh = 40 + (i % 4) * 20;
+    for (let j = 0; j < wh; j += 6) {
+      const wsway = Math.sin(frame * 0.04 + i + j * 0.1) * 5;
+      ctx.strokeStyle = j % 12 === 0 ? "#059669" : "#065f46";
+      ctx.beginPath();
+      ctx.moveTo(wx + wsway * (j / wh), CANVAS_H - j - 6);
+      ctx.lineTo(wx + wsway * ((j + 6) / wh), CANVAS_H - j - 12);
+      ctx.stroke();
+    }
+  }
+
+  // Ocean floor
+  const floor = ctx.createLinearGradient(0, CANVAS_H - 60, 0, CANVAS_H);
+  floor.addColorStop(0, "#083344");
+  floor.addColorStop(1, "#021218");
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, CANVAS_H - 60, CANVAS_W, 60);
+  // Sandy ridge
+  ctx.fillStyle = "#0e7490";
+  ctx.beginPath();
+  for (let x = 0; x <= CANVAS_W; x += 20) {
+    const ry = CANVAS_H - 55 + Math.sin(x * 0.05) * 5;
+    x === 0 ? ctx.moveTo(x, ry) : ctx.lineTo(x, ry);
+  }
+  ctx.lineTo(CANVAS_W, CANVAS_H);
+  ctx.lineTo(0, CANVAS_H);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawBomb(ctx: CanvasRenderingContext2D, x: number, y: number, frame: number) {
+  ctx.save();
+  const pulse = 0.9 + Math.sin(frame * 0.15) * 0.1;
+  ctx.shadowColor = "#ef4444";
+  ctx.shadowBlur = 20 * pulse;
+  // Bomb body
+  const bg = ctx.createRadialGradient(x, y, 0, x, y, 14 * pulse);
+  bg.addColorStop(0, "#fef08a");
+  bg.addColorStop(0.3, "#ef4444");
+  bg.addColorStop(1, "#7f1d1d");
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(x, y, 14 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  // Fuse spark
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y - 10);
+  ctx.lineTo(x + 18, y - 22 + Math.sin(frame * 0.3) * 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#fef08a";
+  ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(x + 18, y - 22 + Math.sin(frame * 0.3) * 4, 3, 0, Math.PI * 2);
+  ctx.fill();
+  // Label
+  ctx.fillStyle = "#fff";
+  ctx.shadowBlur = 0;
+  ctx.font = "bold 10px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("BOMB", x, y + 4);
+  ctx.textAlign = "left";
+  ctx.restore();
+}
+
 export function drawPlatforms(ctx: CanvasRenderingContext2D) {
   // Floor
   const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);

@@ -55,6 +55,19 @@ export default function App() {
     frost_titan: "from-blue-900 to-blue-950",
     plague_bringer: "from-green-900 to-green-950",
     void_leviathan: "from-purple-900 to-purple-950",
+    // New bosses
+    ukko: "from-emerald-900 to-emerald-950",
+    ocean_leviathan: "from-cyan-900 to-cyan-950",
+    ignarath: "from-orange-900 to-orange-950",
+    seraphel: "from-yellow-900 to-yellow-950",
+    malachar: "from-rose-900 to-rose-950",
+    zyx: "from-violet-900 to-violet-950",
+    crystallex: "from-sky-900 to-sky-950",
+    mirefall: "from-lime-900 to-lime-950",
+    nexus: "from-slate-800 to-slate-950",
+    gorgath: "from-stone-900 to-stone-950",
+    eclipse_specter: "from-zinc-900 to-zinc-950",
+    arachnia: "from-teal-900 to-teal-950",
   };
 
   const iconMap: Record<string, string> = {
@@ -64,6 +77,19 @@ export default function App() {
     frost_titan: "❄️",
     plague_bringer: "☠️",
     void_leviathan: "🌑",
+    // New bosses
+    ukko: "🌳",
+    ocean_leviathan: "🌊",
+    ignarath: "🌋",
+    seraphel: "⚡",
+    malachar: "🩸",
+    zyx: "🤖",
+    crystallex: "💎",
+    mirefall: "🍄",
+    nexus: "🕸️",
+    gorgath: "🦴",
+    eclipse_specter: "🌘",
+    arachnia: "🕷️",
   };
 
   const colorMap: Record<string, string> = {
@@ -73,6 +99,19 @@ export default function App() {
     frost_titan: "#7dd3fc",
     plague_bringer: "#86efac",
     void_leviathan: "#c084fc",
+    // New bosses
+    ukko: "#4ade80",
+    ocean_leviathan: "#22d3ee",
+    ignarath: "#fb923c",
+    seraphel: "#fde047",
+    malachar: "#fb7185",
+    zyx: "#a78bfa",
+    crystallex: "#38bdf8",
+    mirefall: "#a3e635",
+    nexus: "#94a3b8",
+    gorgath: "#d6d3d1",
+    eclipse_specter: "#e2e8f0",
+    arachnia: "#2dd4bf",
   };
 
   if (screen === "fight" && selectedBoss) {
@@ -171,7 +210,6 @@ export default function App() {
           />
         ))}
       </div>
-
       <div className="relative z-10 flex flex-col items-center min-h-screen py-8 px-4">
         {/* Title */}
         <div className="text-center mb-2">
@@ -208,7 +246,7 @@ export default function App() {
           className="mb-8 relative group cursor-pointer border-0 bg-transparent p-0"
         >
           <div
-            className="px-10 py-4 rounded-xl font-black text-2xl tracking-widest transition-all duration-200 group-hover:scale-105"
+            className="px-10 py-4 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[40px]"
             style={{
               background: "linear-gradient(90deg, #7c3aed, #db2777, #7c3aed)",
               backgroundSize: "200% 100%",
@@ -216,9 +254,7 @@ export default function App() {
               color: "#fff",
               letterSpacing: "0.2em",
             }}
-          >
-            ⚡ BOSS RUSH MODE ⚡
-          </div>
+          >⚔BOSS RUSH⚔</div>
           <div className="text-center mt-1 text-xs font-mono text-purple-300 opacity-70">
             Fight all {ALL_BOSSES.length} bosses in sequence — health carries over!
           </div>

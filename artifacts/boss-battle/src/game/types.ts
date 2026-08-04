@@ -13,7 +13,13 @@ export interface Projectile {
   color: string;
   fromBoss: boolean;
   life: number; // frames until despawn
-  type?: "normal" | "wave" | "laser" | "fire" | "ice" | "poison" | "sand";
+  type?: "normal" | "wave" | "laser" | "fire" | "ice" | "poison" | "sand" | "web";
+  // Minion support: projectiles with minionHp act as enemies with their own HP
+  minionHp?: number;
+  minionMaxHp?: number;
+  // Bomb support: when player bullet hits this, deal damage directly to boss
+  isBomb?: boolean;
+  bombDamage?: number;
 }
 
 export interface StatusEffect {
@@ -74,6 +80,8 @@ export interface BossDefinition {
   phases: BossPhase[];
   bgGradient: [string, string];
   drawBoss: (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => void;
+  // Optional special arena type
+  arena?: "standard" | "forest" | "ocean";
 }
 
 export interface BossState {

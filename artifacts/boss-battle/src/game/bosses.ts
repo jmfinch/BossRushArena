@@ -1,4 +1,5 @@
 import { BossDefinition, BossState, Player, Projectile } from "./types";
+export type { BossDefinition };
 import { CANVAS_W, FLOOR_Y } from "./constants";
 
 let nextId = 1000;
@@ -1083,6 +1084,21 @@ export const voidLeviathan: BossDefinition = {
   drawBoss: leviDrawBoss,
 };
 
+import {
+  ukko,
+  oceanLeviathan,
+  ignarath,
+  seraphel,
+  malachar,
+  zyx,
+  crystallex,
+  mirefall,
+  nexus,
+  gorgath,
+  eclipseSpecter,
+  arachnia,
+} from "./bosses2";
+
 export const ALL_BOSSES: BossDefinition[] = [
   sandworm,
   dragonTyrant,
@@ -1090,6 +1106,18 @@ export const ALL_BOSSES: BossDefinition[] = [
   frostTitan,
   plagueBringer,
   voidLeviathan,
+  ukko,
+  oceanLeviathan,
+  ignarath,
+  seraphel,
+  malachar,
+  zyx,
+  crystallex,
+  mirefall,
+  nexus,
+  gorgath,
+  eclipseSpecter,
+  arachnia,
 ];
 
 export function createBossState(def: BossDefinition): BossState {
