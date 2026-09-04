@@ -13,7 +13,7 @@ export interface Projectile {
   color: string;
   fromBoss: boolean;
   life: number; // frames until despawn
-  type?: "normal" | "wave" | "laser" | "fire" | "ice" | "poison" | "sand" | "web";
+  type?: "normal" | "wave" | "laser" | "fire" | "ice" | "poison" | "sand" | "web" | "debris";
   // Minion support: projectiles with minionHp act as enemies with their own HP
   minionHp?: number;
   minionMaxHp?: number;
@@ -81,7 +81,7 @@ export interface BossDefinition {
   bgGradient: [string, string];
   drawBoss: (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => void;
   // Optional special arena type
-  arena?: "standard" | "forest" | "ocean";
+  arena?: "standard" | "forest" | "ocean" | "hell" | "void";
 }
 
 export interface BossState {

@@ -1098,6 +1098,7 @@ import {
   eclipseSpecter,
   arachnia,
 } from "./bosses2";
+import { cerberus, satan, calamitas } from "./bosses3";
 
 export const ALL_BOSSES: BossDefinition[] = [
   sandworm,
@@ -1118,6 +1119,9 @@ export const ALL_BOSSES: BossDefinition[] = [
   gorgath,
   eclipseSpecter,
   arachnia,
+  cerberus,
+  satan,
+  calamitas,
 ];
 
 export function createBossState(def: BossDefinition): BossState {

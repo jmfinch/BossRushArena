@@ -68,6 +68,9 @@ export default function App() {
     gorgath: "from-stone-900 to-stone-950",
     eclipse_specter: "from-zinc-900 to-zinc-950",
     arachnia: "from-teal-900 to-teal-950",
+    cerberus: "from-red-950 to-red-950",
+    satan: "from-rose-950 to-red-950",
+    calamitas: "from-neutral-950 to-red-950",
   };
 
   const iconMap: Record<string, string> = {
@@ -90,6 +93,9 @@ export default function App() {
     gorgath: "🦴",
     eclipse_specter: "🌘",
     arachnia: "🕷️",
+    cerberus: "🐕",
+    satan: "😈",
+    calamitas: "💀",
   };
 
   const colorMap: Record<string, string> = {
@@ -112,6 +118,9 @@ export default function App() {
     gorgath: "#d6d3d1",
     eclipse_specter: "#e2e8f0",
     arachnia: "#2dd4bf",
+    cerberus: "#f87171",
+    satan: "#ef4444",
+    calamitas: "#dc2626",
   };
 
   if (screen === "fight" && selectedBoss) {

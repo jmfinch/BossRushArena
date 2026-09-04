@@ -178,6 +178,194 @@ export function drawOceanBackground(ctx: CanvasRenderingContext2D, frame: number
   ctx.restore();
 }
 
+export function drawHellBackground(ctx: CanvasRenderingContext2D, frame: number) {
+  // Dark red sky
+  const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+  sky.addColorStop(0, "#0d0000"); sky.addColorStop(0.5, "#1a0000"); sky.addColorStop(1, "#0a0000");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Background Hell Gate
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  const gateX = CANVAS_W / 2 - 100, gateW = 200, gateH = 200;
+  ctx.fillStyle = "#1a0000";
+  ctx.fillRect(gateX, FLOOR_Y - gateH, gateW, gateH);
+  // Gate arch
+  ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(gateX, FLOOR_Y);
+  ctx.lineTo(gateX, FLOOR_Y - gateH + 50);
+  ctx.arc(CANVAS_W/2, FLOOR_Y - gateH + 50, 100, Math.PI, 0);
+  ctx.lineTo(gateX + gateW, FLOOR_Y);
+  ctx.stroke();
+  // Gate dark interior
+  const gateInner = ctx.createRadialGradient(CANVAS_W/2, FLOOR_Y - gateH/2, 0, CANVAS_W/2, FLOOR_Y - gateH/2, 90);
+  gateInner.addColorStop(0, "rgba(80,0,0,0.9)"); gateInner.addColorStop(1, "rgba(10,0,0,0.9)");
+  ctx.fillStyle = gateInner;
+  ctx.beginPath();
+  ctx.moveTo(gateX + 6, FLOOR_Y);
+  ctx.lineTo(gateX + 6, FLOOR_Y - gateH + 50);
+  ctx.arc(CANVAS_W/2, FLOOR_Y - gateH + 50, 94, Math.PI, 0);
+  ctx.lineTo(gateX + gateW - 6, FLOOR_Y);
+  ctx.closePath(); ctx.fill();
+  // Gate torches
+  for (const tx of [gateX - 20, gateX + gateW + 20]) {
+    ctx.fillStyle = "#7f1d1d"; ctx.fillRect(tx - 5, FLOOR_Y - 80, 10, 80);
+    const flame = 0.7 + Math.sin(frame * 0.2) * 0.3;
+    ctx.globalAlpha = flame * 0.55;
+    const fg = ctx.createRadialGradient(tx, FLOOR_Y - 85, 0, tx, FLOOR_Y - 85, 22);
+    fg.addColorStop(0, "#fbbf24"); fg.addColorStop(0.5, "#ef4444"); fg.addColorStop(1, "rgba(239,68,68,0)");
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(tx, FLOOR_Y - 85, 22, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+
+  // Hanging chains (decorative)
+  ctx.save();
+  ctx.strokeStyle = "#78350f"; ctx.lineWidth = 2.5;
+  for (let i = 0; i < 5; i++) {
+    const cx2 = 80 + i * 200;
+    ctx.beginPath();
+    for (let j = 0; j < 12; j++) {
+      ctx.lineTo(cx2 + Math.sin(j * 0.7 + frame * 0.02 + i) * 8, j * 18);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "#92400e";
+    for (let j = 0; j < 12; j++) {
+      ctx.beginPath();
+      ctx.arc(cx2 + Math.sin(j * 0.7 + frame * 0.02 + i) * 8, j * 18, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // Lava pools at bottom
+  ctx.save();
+  const lavaGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
+  lavaGrad.addColorStop(0, "#7f1d1d"); lavaGrad.addColorStop(0.3, "#b91c1c"); lavaGrad.addColorStop(1, "#450a0a");
+  ctx.fillStyle = lavaGrad; ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  // Lava surface glow
+  for (let i = 0; i < 8; i++) {
+    const lx = (i * 150 + frame * 0.4) % CANVAS_W;
+    const lp = 0.4 + Math.sin(frame * 0.08 + i * 1.3) * 0.3;
+    ctx.globalAlpha = lp;
+    const lg = ctx.createRadialGradient(lx, FLOOR_Y + 5, 0, lx, FLOOR_Y + 5, 40);
+    lg.addColorStop(0, "#fbbf24"); lg.addColorStop(1, "rgba(239,68,68,0)");
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, FLOOR_Y + 5, 40, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Floor line
+  ctx.fillStyle = "#ef4444"; ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
+  ctx.restore();
+
+  // Fire particles
+  ctx.save();
+  for (let i = 0; i < 25; i++) {
+    const fx = (i * 137 + frame * 0.8) % CANVAS_W;
+    const fy = FLOOR_Y - 10 - (((i * 73) + frame * 1.2) % 80);
+    const fp = 0.3 + Math.sin(frame * 0.1 + i) * 0.2;
+    ctx.globalAlpha = Math.max(0, fp);
+    ctx.fillStyle = i % 3 === 0 ? "#fbbf24" : "#ef4444";
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.shadowBlur = 0; ctx.restore();
+}
+
+export function drawChaosBackground(ctx: CanvasRenderingContext2D, frame: number) {
+  // Pure void
+  ctx.fillStyle = "#050000"; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  ctx.save();
+  // Swirling energy vortex in center
+  for (let ring = 0; ring < 5; ring++) {
+    const r = 60 + ring * 45 + Math.sin(frame * 0.03 + ring) * 10;
+    const alpha = 0.08 - ring * 0.01;
+    const hue = (ring * 40 + frame * 0.5) % 360;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = `hsl(${hue}, 80%, 40%)`;
+    ctx.lineWidth = 3 - ring * 0.4;
+    ctx.beginPath();
+    ctx.arc(CANVAS_W / 2, CANVAS_H / 2, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Floating chaos fragments
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 20; i++) {
+    const fx = CANVAS_W/2 + Math.cos(i * 0.9 + frame * 0.02) * (100 + i * 18);
+    const fy = CANVAS_H/2 + Math.sin(i * 0.7 + frame * 0.015) * (80 + i * 14);
+    const fs = 1 + (i % 4) * 0.7;
+    const fp = 0.15 + Math.sin(frame * 0.06 + i) * 0.08;
+    ctx.globalAlpha = Math.max(0, fp);
+    ctx.fillStyle = i % 2 === 0 ? "#7f1d1d" : "#450a0a";
+    ctx.shadowColor = "#dc2626"; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.rect(fx - fs, fy - fs, fs * 2, fs * 2);
+    ctx.fill();
+  }
+
+  // Red stars
+  ctx.shadowBlur = 0;
+  for (let i = 0; i < 40; i++) {
+    const sx = ((i * 173 + frame * 0.1) % CANVAS_W);
+    const sy = ((i * 97) % (CANVAS_H - 60));
+    const sp = 0.1 + Math.sin(frame * 0.05 + i) * 0.08;
+    ctx.globalAlpha = Math.max(0, sp);
+    ctx.fillStyle = i % 5 === 0 ? "#ef4444" : "#1a0000";
+    ctx.beginPath(); ctx.arc(sx, sy, 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Ground
+  const ground = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
+  ground.addColorStop(0, "#1a0000"); ground.addColorStop(1, "#0a0000");
+  ctx.fillStyle = ground; ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillStyle = "#7f1d1d"; ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
+  ctx.restore();
+}
+
+export function drawDialogue(ctx: CanvasRenderingContext2D, speaker: string, text: string, alpha: number) {
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
+
+  const pX = 50, pY = CANVAS_H - 106, pW = CANVAS_W - 100, pH = 84;
+  // Panel background
+  ctx.fillStyle = "rgba(5,0,0,0.92)";
+  ctx.beginPath(); ctx.roundRect(pX, pY, pW, pH, 8); ctx.fill();
+  // Red border
+  ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(pX, pY, pW, pH, 8); ctx.stroke();
+  // Speaker portrait stub
+  ctx.fillStyle = "#450a0a"; ctx.beginPath(); ctx.roundRect(pX + 8, pY + 8, 30, 30, 4); ctx.fill();
+  ctx.fillStyle = "#ef4444"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+  ctx.fillText("👿", pX + 23, pY + 29);
+  // Speaker name
+  ctx.fillStyle = "#ef4444"; ctx.font = "bold 13px monospace"; ctx.textAlign = "left";
+  ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 6;
+  ctx.fillText(speaker, pX + 46, pY + 20);
+  ctx.shadowBlur = 0;
+  // Dialogue text (word-wrapped into 2 lines max)
+  ctx.fillStyle = "#fef2f2"; ctx.font = "12px monospace";
+  const maxW = pW - 60;
+  const words = text.split(" ");
+  let line1 = "", line2 = "";
+  for (const word of words) {
+    const test = line1 + (line1 ? " " : "") + word;
+    if (ctx.measureText(test).width <= maxW) { line1 = test; }
+    else { line2 += (line2 ? " " : "") + word; }
+  }
+  ctx.fillText(line1, pX + 46, pY + 40);
+  if (line2) ctx.fillText(line2, pX + 46, pY + 58);
+  // Blinking ellipsis indicator at end
+  if (Math.floor(frame * 0) % 2 === 0) {
+    ctx.fillStyle = "#ef4444";
+    ctx.fillText("▶", pX + pW - 24, pY + pH - 12);
+  }
+  ctx.textAlign = "left";
+  ctx.restore();
+}
+
 export function drawBomb(ctx: CanvasRenderingContext2D, x: number, y: number, frame: number) {
   ctx.save();
   const pulse = 0.9 + Math.sin(frame * 0.15) * 0.1;
@@ -377,18 +565,18 @@ export function drawHUD(
   const bossBarW = 700;
   const bossBarX = (CANVAS_W - bossBarW) / 2;
   const bossBarY = 12;
-  const bossBarH = 26;
+  const bossBarH = 16;
 
   // Shadow backdrop
   ctx.fillStyle = "rgba(0,0,0,0.65)";
   ctx.beginPath();
-  ctx.roundRect(bossBarX - 4, bossBarY - 4, bossBarW + 8, bossBarH + 22, 8);
+   ctx.roundRect(bossBarX - 4, bossBarY - 4, bossBarW + 8, bossBarH + 22, 8);
   ctx.fill();
 
   // Empty bar bg
   ctx.fillStyle = "rgba(255,255,255,0.08)";
   ctx.beginPath();
-  ctx.roundRect(bossBarX, bossBarY, bossBarW, bossBarH, 6);
+   ctx.roundRect(bossBarX, bossBarY, bossBarW, bossBarH, 5);
   ctx.fill();
 
   // Filled portion
@@ -399,20 +587,20 @@ export function drawHUD(
   bossBarGrad.addColorStop(1, bossPhase?.color ?? "#dc2626");
   ctx.fillStyle = bossBarGrad;
   ctx.beginPath();
-  ctx.roundRect(bossBarX + 2, bossBarY + 2, (bossBarW - 4) * bossFill, bossBarH - 4, 5);
+   ctx.roundRect(bossBarX + 2, bossBarY + 2, (bossBarW - 4) * bossFill, bossBarH - 4, 3);
   ctx.fill();
 
   // Sheen
   ctx.fillStyle = "rgba(255,255,255,0.1)";
   ctx.beginPath();
-  ctx.roundRect(bossBarX + 2, bossBarY + 2, (bossBarW - 4) * bossFill, (bossBarH - 4) * 0.45, 5);
+   ctx.roundRect(bossBarX + 2, bossBarY + 2, (bossBarW - 4) * bossFill, (bossBarH - 4) * 0.45, 3);
   ctx.fill();
 
   // Phase separator pips
   for (let i = 1; i < boss.def.phases.length; i++) {
     const px = bossBarX + (bossBarW / boss.def.phases.length) * i;
     ctx.fillStyle = "rgba(0,0,0,0.5)";
-    ctx.fillRect(px - 1, bossBarY + 2, 2, bossBarH - 4);
+     ctx.fillRect(px - 1, bossBarY + 2, 2, bossBarH - 4);
   }
 
   // Boss name label
