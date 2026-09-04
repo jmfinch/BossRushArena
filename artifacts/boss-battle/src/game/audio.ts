@@ -274,6 +274,97 @@ export function startBossMusic(bossId: string) {
       mel:  [note(185, 0), 0, note(185, 5), 0, note(185, 3), note(185, 7), 0, note(185, -2)],
       bassType: "sawtooth", melType: "sawtooth",
     },
+    ukko: {
+      bpm: 78,
+      bass: [65, 65, 58, 58, 49, 49, 58, 49],
+      mel: [392, 0, 440, 494, 0, 440, 370, 0],
+      bassType: "triangle", melType: "sine",
+    },
+    ocean_leviathan: {
+      bpm: 92,
+      bass: [note(41, 0), note(41, 5), note(41, 7), note(41, 5), note(41, -2), note(41, 0), note(41, 3), note(41, 0)],
+      mel: [note(196, 0), 0, note(196, 5), note(196, 7), 0, note(196, 3), note(196, 5), 0],
+      bassType: "sine", melType: "triangle",
+    },
+    ignarath: {
+      bpm: 128,
+      bass: [46, 46, 55, 46, 43, 43, 58, 55],
+      mel: [110, 0, 146, 165, 0, 138, 110, 98],
+      bassType: "sawtooth", melType: "square",
+    },
+    seraphel: {
+      bpm: 150,
+      bass: [note(55, 0), note(55, 7), note(55, 5), note(55, 9), note(55, 0), note(55, 7), note(55, 12), note(55, 9)],
+      mel: [523, 0, 659, 784, 0, 880, 784, 659],
+      bassType: "triangle", melType: "sine",
+    },
+    malachar: {
+      bpm: 70,
+      bass: [41, 0, 41, 0, 49, 0, 37, 0],
+      mel: [note(220, 0), 0, note(220, -1), 0, note(220, -5), 0, note(220, -7), 0],
+      bassType: "sawtooth", melType: "square",
+    },
+    zyx: {
+      bpm: 145,
+      bass: [55, 55, 73, 55, 82, 73, 55, 49],
+      mel: [330, 392, 0, 494, 440, 0, 370, 330],
+      bassType: "square", melType: "sawtooth",
+    },
+    crystallex: {
+      bpm: 84,
+      bass: [note(49, 0), 0, note(49, 4), 0, note(49, 7), 0, note(49, 4), 0],
+      mel: [784, 0, 988, 1175, 0, 988, 880, 0],
+      bassType: "triangle", melType: "triangle",
+    },
+    mirefall: {
+      bpm: 66,
+      bass: [note(44, 0), note(44, -3), 0, note(44, -5), note(44, 0), 0, note(44, -7), 0],
+      mel: [note(277, 0), 0, 0, note(277, -3), 0, note(277, -5), note(277, -7), 0],
+      bassType: "sine", melType: "sawtooth",
+    },
+    nexus: {
+      bpm: 118,
+      bass: [73, 0, 73, 92, 0, 82, 0, 110],
+      mel: [220, 247, 0, 277, 220, 0, 330, 277],
+      bassType: "square", melType: "triangle",
+    },
+    gorgath: {
+      bpm: 74,
+      bass: [37, 37, 44, 37, 37, 49, 44, 37],
+      mel: [147, 0, 165, 0, 147, 131, 0, 110],
+      bassType: "sawtooth", melType: "square",
+    },
+    eclipse_specter: {
+      bpm: 100,
+      bass: [note(37, 0), 0, note(37, -5), note(37, 2), 0, note(37, -7), note(37, -5), 0],
+      mel: [note(330, 0), 0, note(330, -2), 0, note(330, -7), note(330, -5), 0, 0],
+      bassType: "sine", melType: "sine",
+    },
+    arachnia: {
+      bpm: 108,
+      bass: [55, 73, 55, 82, 55, 73, 92, 73],
+      mel: [262, 0, 311, 349, 0, 392, 349, 311],
+      bassType: "triangle", melType: "square",
+    },
+    cerberus: {
+      bpm: 138,
+      bass: [41, 41, 49, 41, 55, 49, 41, 37],
+      mel: [165, 196, 0, 220, 196, 0, 165, 147],
+      bassType: "sawtooth", melType: "sawtooth",
+    },
+    satan: {
+      bpm: 148,
+      bass: [37, 37, 44, 37, 49, 44, 37, 32],
+      mel: [110, 0, 131, 147, 0, 165, 147, 131],
+      bassType: "sawtooth", melType: "square",
+    },
+    calamitas: {
+      // Final-boss theme: fast, dissonant, and layered for the last encounter.
+      bpm: 168,
+      bass: [33, 33, 39, 33, 46, 39, 33, 31],
+      mel: [523, 0, 622, 740, 0, 831, 740, 622],
+      bassType: "sawtooth", melType: "square",
+    },
   };
 
   const theme = themes[bossId] ?? themes.sandworm;
@@ -283,6 +374,22 @@ export function startBossMusic(bossId: string) {
   setTimeout(() => {
     if (musicRunning) scheduleLoop(theme.mel, theme.bpm, filt as unknown as GainNode, theme.melType, 0.12);
   }, (60 / theme.bpm) * 500); // half beat offset
+
+  // Calamitas gets a third, dissonant counter-melody so the final fight
+  // sounds more like a climax than a normal boss encounter.
+  if (bossId === "calamitas") {
+    setTimeout(() => {
+      if (musicRunning) {
+        scheduleLoop(
+          [784, 0, 932, 0, 1047, 932, 0, 831],
+          theme.bpm,
+          filt as unknown as GainNode,
+          "triangle",
+          0.07
+        );
+      }
+    }, (60 / theme.bpm) * 250);
+  }
 }
 
 export function stopBossMusic() {
