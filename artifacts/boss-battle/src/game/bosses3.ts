@@ -107,7 +107,7 @@ export const cerberus: BossDefinition = {
   name: "Cerberus",
   subtitle: "Guardian of Hell",
   lore: "The three-headed hound bound to the gates of the underworld. Its bark alone can shatter bone. Those who meet its eyes are already damned.",
-  maxHp: 700,
+  maxHp: 600,
   w: 110, h: 90,
   bgGradient: ["#1a0000", "#0d0000"],
   arena: "hell",
@@ -115,11 +115,11 @@ export const cerberus: BossDefinition = {
     {
       hpThreshold: 1.0,
       color: "#991b1b", glowColor: "#ef4444",
-      speed: 2.6,
+      speed: 2.2,
       attacks: [
         {
           name: "barkBlast",
-          duration: 80, cooldown: 80, lastUsed: -9999,
+          duration: 80, cooldown: 95, lastUsed: -9999,
           execute(boss, player, projs) {
             const bx = boss.pos.x + boss.def.w/2, by = boss.pos.y + 20;
             for (let i = 0; i < 5; i++) {
@@ -127,24 +127,24 @@ export const cerberus: BossDefinition = {
               const dx = (player.pos.x + 14) - bx, dy = (player.pos.y + 28) - by;
               const dist = Math.hypot(dx, dy) || 1;
               const vx = (dx/dist)*8 + Math.sin(spread)*4, vy = (dy/dist)*8;
-              projs.push({ id: pid(), pos: { x: bx, y: by }, vel: { x: vx, y: vy }, radius: 9, damage: 11, color: "#f97316", fromBoss: true, life: 180, type: "fire" });
+              projs.push({ id: pid(), pos: { x: bx, y: by }, vel: { x: vx, y: vy }, radius: 8, damage: 8, color: "#f97316", fromBoss: true, life: 180, type: "fire" });
             }
           },
         },
         {
           name: "chainSwipe",
-          duration: 60, cooldown: 130, lastUsed: -9999,
+          duration: 60, cooldown: 155, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 9, 6, 10, "#b45309", 8, "normal", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 8, 6, 7, "#b45309", 8, "normal", projs);
           },
         },
         {
           name: "headLunge",
-          duration: 50, cooldown: 110, lastUsed: -9999,
+          duration: 50, cooldown: 135, lastUsed: -9999,
           execute(boss, player, projs) {
-            aim(boss.pos.x + boss.def.w/2, boss.pos.y + 20, player, 11, 13, "#fca5a5", 10, "fire", projs);
-            aim(boss.pos.x + boss.def.w/2 - 30, boss.pos.y + 10, player, 9, 10, "#f87171", 8, "fire", projs);
-            aim(boss.pos.x + boss.def.w/2 + 30, boss.pos.y + 10, player, 9, 10, "#f87171", 8, "fire", projs);
+            aim(boss.pos.x + boss.def.w/2, boss.pos.y + 20, player, 10, 10, "#fca5a5", 9, "fire", projs);
+            aim(boss.pos.x + boss.def.w/2 - 30, boss.pos.y + 10, player, 8, 8, "#f87171", 8, "fire", projs);
+            aim(boss.pos.x + boss.def.w/2 + 30, boss.pos.y + 10, player, 8, 8, "#f87171", 8, "fire", projs);
           },
         },
       ],
@@ -152,41 +152,41 @@ export const cerberus: BossDefinition = {
     {
       hpThreshold: 0.5,
       color: "#7f1d1d", glowColor: "#fca5a5",
-      speed: 3.4,
+      speed: 2.8,
       attacks: [
         {
           name: "barkBlast",
-          duration: 70, cooldown: 65, lastUsed: -9999,
+          duration: 70, cooldown: 85, lastUsed: -9999,
           execute(boss, player, projs) {
             const bx = boss.pos.x + boss.def.w/2, by = boss.pos.y + 20;
-            for (let i = 0; i < 7; i++) {
+            for (let i = 0; i < 6; i++) {
               const spread = (i - 3) * 0.22;
               const dx = (player.pos.x + 14) - bx, dy = (player.pos.y + 28) - by;
               const dist = Math.hypot(dx, dy) || 1;
-              projs.push({ id: pid(), pos: { x: bx, y: by }, vel: { x: (dx/dist)*9 + Math.sin(spread)*3, y: (dy/dist)*9 }, radius: 9, damage: 12, color: "#f97316", fromBoss: true, life: 180, type: "fire" });
+              projs.push({ id: pid(), pos: { x: bx, y: by }, vel: { x: (dx/dist)*8 + Math.sin(spread)*2.5, y: (dy/dist)*8 }, radius: 8, damage: 9, color: "#f97316", fromBoss: true, life: 180, type: "fire" });
             }
           },
         },
         {
           name: "chainSwipe",
-          duration: 60, cooldown: 100, lastUsed: -9999,
+          duration: 60, cooldown: 125, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 12, 7, 11, "#b45309", 9, "normal", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 10, 7, 8, "#b45309", 9, "normal", projs);
           },
         },
         {
           name: "headLunge",
-          duration: 50, cooldown: 90, lastUsed: -9999,
+          duration: 50, cooldown: 115, lastUsed: -9999,
           execute(boss, player, projs) {
             for (let i = 0; i < 3; i++) {
-              aim(boss.pos.x + boss.def.w/2 + (i-1)*30, boss.pos.y + 10 + (i===1?-20:0), player, 10 + i, 12, "#fca5a5", 9, "fire", projs);
+              aim(boss.pos.x + boss.def.w/2 + (i-1)*30, boss.pos.y + 10 + (i===1?-20:0), player, 9 + i, 9, "#fca5a5", 8, "fire", projs);
             }
           },
         },
         // ── HELLSTOMP: phase 2 signature slam ──────────────────────────────────
         {
           name: "hellStomp",
-          duration: 600, cooldown: 650, lastUsed: -9999,
+          duration: 600, cooldown: 760, lastUsed: -9999,
           execute(boss, player) {
             boss.state.cerberusSlamSide = player.pos.x < CANVAS_W / 2 ? "right" : "left";
             boss.state.cerberusSlamPhase = "moving";
@@ -223,13 +223,13 @@ export const cerberus: BossDefinition = {
               if (boss.pos.y + boss.def.h >= FLOOR_Y) {
                 boss.pos.y = FLOOR_Y - boss.def.h; boss.vel.y = 0;
                 boss.state.cerberusSlamPhase = "landed"; boss.state.cerberusSlamTimer = 0;
-                // Spawn 12 debris rocks falling from above
-                for (let i = 0; i < 12; i++) {
+                // Spawn a smaller, more forgiving debris shower
+                for (let i = 0; i < 8; i++) {
                   projs.push({
                     id: pid(),
                     pos: { x: 40 + Math.random() * (CANVAS_W - 80), y: -40 - Math.random() * 80 },
                     vel: { x: (Math.random() - 0.5) * 2.5, y: 7 + Math.random() * 5 },
-                    radius: 12, damage: 30, color: "#92400e",
+                    radius: 10, damage: 18, color: "#92400e",
                     fromBoss: true, life: 320, type: "debris",
                   });
                 }
@@ -364,7 +364,7 @@ export const satan: BossDefinition = {
   name: "Satan",
   subtitle: "Demon King of Hell",
   lore: "The fallen sovereign who rules the nine circles. His wrath reshapes the infernal landscape. The condemned worship and fear him in equal measure.",
-  maxHp: 850,
+  maxHp: 700,
   w: 90, h: 110,
   bgGradient: ["#1a0000", "#0d0000"],
   arena: "hell",
@@ -372,28 +372,28 @@ export const satan: BossDefinition = {
     {
       hpThreshold: 1.0,
       color: "#b91c1c", glowColor: "#ef4444",
-      speed: 2.8,
+      speed: 2.3,
       attacks: [
         {
           name: "hellfire",
-          duration: 80, cooldown: 75, lastUsed: -9999,
+          duration: 80, cooldown: 95, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 6; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 7 + i * 0.3, 12, "#f97316", 10, "fire", projs);
+            for (let i = 0; i < 5; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 6 + i * 0.25, 9, "#f97316", 9, "fire", projs);
           },
         },
         {
           name: "demonicCleave",
-          duration: 60, cooldown: 120, lastUsed: -9999,
+          duration: 60, cooldown: 145, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 12, 7, 11, "#dc2626", 9, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 10, 7, 8, "#dc2626", 9, "fire", projs);
           },
         },
         {
           name: "soulHarvest",
-          duration: 70, cooldown: 150, lastUsed: -9999,
+          duration: 70, cooldown: 175, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 4; i++) {
-              aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 6, 14, "#fbbf24", 11, "fire", projs);
+            for (let i = 0; i < 3; i++) {
+              aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 5.5, 10, "#fbbf24", 10, "fire", projs);
             }
           },
         },
@@ -402,41 +402,41 @@ export const satan: BossDefinition = {
     {
       hpThreshold: 0.55,
       color: "#7f1d1d", glowColor: "#fca5a5",
-      speed: 3.6,
+      speed: 3.0,
       attacks: [
         {
           name: "infernoLance",
-          duration: 60, cooldown: 65, lastUsed: -9999,
+          duration: 60, cooldown: 85, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 4; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 10 + i * 0.5, 14, "#fb923c", 10, "fire", projs);
+            for (let i = 0; i < 3; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 9 + i * 0.5, 10, "#fb923c", 9, "fire", projs);
           },
         },
         {
           name: "demonicNova",
-          duration: 70, cooldown: 100, lastUsed: -9999,
+          duration: 70, cooldown: 125, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 16, 8, 12, "#ef4444", 10, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + 30, 12, 7, 9, "#ef4444", 10, "fire", projs);
           },
         },
         {
           name: "demonWingsBlast",
-          duration: 80, cooldown: 140, lastUsed: -9999,
+          duration: 80, cooldown: 170, lastUsed: -9999,
           execute(boss, player, projs) {
             // Wing shockwave: two angled fans
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 4; i++) {
               const a1 = -0.8 + i * 0.18;
               const a2 = Math.PI + 0.8 - i * 0.18;
-              projs.push({ id: pid(), pos: { x: boss.pos.x, y: boss.pos.y + 40 }, vel: { x: Math.cos(a1)*9, y: Math.sin(a1)*9 }, radius: 10, damage: 13, color: "#b91c1c", fromBoss: true, life: 160, type: "fire" });
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w, y: boss.pos.y + 40 }, vel: { x: Math.cos(a2)*9, y: Math.sin(a2)*9 }, radius: 10, damage: 13, color: "#b91c1c", fromBoss: true, life: 160, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x, y: boss.pos.y + 40 }, vel: { x: Math.cos(a1)*8, y: Math.sin(a1)*8 }, radius: 9, damage: 9, color: "#b91c1c", fromBoss: true, life: 160, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w, y: boss.pos.y + 40 }, vel: { x: Math.cos(a2)*8, y: Math.sin(a2)*8 }, radius: 9, damage: 9, color: "#b91c1c", fromBoss: true, life: 160, type: "fire" });
             }
-            aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 10, 16, "#fbbf24", 12, "fire", projs);
+            aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 9, 11, "#fbbf24", 11, "fire", projs);
           },
         },
         {
           name: "hellfire",
-          duration: 80, cooldown: 80, lastUsed: -9999,
+          duration: 80, cooldown: 100, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 8; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 7 + i * 0.4, 13, "#f97316", 10, "fire", projs);
+            for (let i = 0; i < 6; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + 30, player, 6 + i * 0.35, 10, "#f97316", 9, "fire", projs);
           },
         },
       ],
@@ -583,43 +583,43 @@ export const calamitas: BossDefinition = {
     {
       hpThreshold: 1.0,
       color: "#7f1d1d", glowColor: "#ef4444",
-      speed: 2.4,
+      speed: 2.0,
       attacks: [
         // ── RANGED mode attacks (r_ prefix) ────────────────────────────────
         {
           name: "r_necrobloxiconShot",
-          duration: 90, cooldown: 70, lastUsed: -9999,
+          duration: 90, cooldown: 90, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 5; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 6 + i * 0.4, 12, "#dc2626", 10, "fire", projs);
+            for (let i = 0; i < 4; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 5.5 + i * 0.35, 9, "#dc2626", 9, "fire", projs);
           },
         },
         {
           name: "r_chaosOrbs",
-          duration: 70, cooldown: 130, lastUsed: -9999,
+          duration: 70, cooldown: 160, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 8, 5, 10, "#b91c1c", 9, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 7, 4.5, 8, "#b91c1c", 8, "fire", projs);
           },
         },
         // ── MELEE mode attacks (m_ prefix) ─────────────────────────────────
         {
           name: "m_chaosSlash",
-          duration: 50, cooldown: 60, lastUsed: -9999,
+          duration: 50, cooldown: 85, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
             for (let i = 0; i < 5; i++) {
               const a = (i - 2) * 0.35;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 12, y: Math.sin(a) * 4 }, radius: 10, damage: 14, color: "#dc2626", fromBoss: true, life: 120, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 10, y: Math.sin(a) * 3.5 }, radius: 9, damage: 10, color: "#dc2626", fromBoss: true, life: 120, type: "fire" });
             }
           },
         },
         {
           name: "m_blinkStrike",
-          duration: 80, cooldown: 120, lastUsed: -9999,
+          duration: 80, cooldown: 150, lastUsed: -9999,
           execute(boss, player, projs) {
             // Teleport close to player, then burst
             boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
             boss.pos.y = Math.max(40, player.pos.y - 40);
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 8, 8, 13, "#ef4444", 10, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 6, 7, 10, "#ef4444", 9, "fire", projs);
           },
         },
       ],
@@ -627,41 +627,41 @@ export const calamitas: BossDefinition = {
     {
       hpThreshold: 0.66,
       color: "#991b1b", glowColor: "#fca5a5",
-      speed: 3.2,
+      speed: 2.7,
       attacks: [
         {
           name: "r_deathRain",
-          duration: 80, cooldown: 65, lastUsed: -9999,
+          duration: 80, cooldown: 90, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 10; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 7 + Math.random() * 2, 12, "#dc2626", 9, "fire", projs);
+            for (let i = 0; i < 8; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 6 + Math.random() * 1.5, 9, "#dc2626", 8, "fire", projs);
           },
         },
         {
           name: "r_orbStorm",
-          duration: 70, cooldown: 100, lastUsed: -9999,
+          duration: 70, cooldown: 130, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 14, 7, 11, "#b91c1c", 10, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 10, 6, 9, "#b91c1c", 9, "fire", projs);
           },
         },
         {
           name: "m_voidCleave",
-          duration: 60, cooldown: 80, lastUsed: -9999,
+          duration: 60, cooldown: 105, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < 6; i++) {
               const a = (i - 3.5) * 0.28;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 13, y: Math.sin(a) * 5 }, radius: 11, damage: 16, color: "#ef4444", fromBoss: true, life: 130, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 11, y: Math.sin(a) * 4 }, radius: 10, damage: 11, color: "#ef4444", fromBoss: true, life: 130, type: "fire" });
             }
           },
         },
         {
           name: "m_chaosSlash",
-          duration: 50, cooldown: 70, lastUsed: -9999,
+          duration: 50, cooldown: 95, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
-            for (let i = 0; i < 6; i++) {
+            for (let i = 0; i < 5; i++) {
               const a = (i - 2.5) * 0.32;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 13, y: Math.sin(a) * 5 }, radius: 10, damage: 14, color: "#dc2626", fromBoss: true, life: 120, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 11, y: Math.sin(a) * 4 }, radius: 9, damage: 10, color: "#dc2626", fromBoss: true, life: 120, type: "fire" });
             }
           },
         },
@@ -670,40 +670,40 @@ export const calamitas: BossDefinition = {
     {
       hpThreshold: 0.33,
       color: "#450a0a", glowColor: "#fef2f2",
-      speed: 4.0,
+      speed: 3.3,
       attacks: [
         {
           name: "r_chaosBarrage",
-          duration: 90, cooldown: 55, lastUsed: -9999,
+          duration: 90, cooldown: 80, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 14; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 8 + Math.random() * 3, 13, "#ef4444", 10, "fire", projs);
+            for (let i = 0; i < 10; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 7 + Math.random() * 2, 10, "#ef4444", 9, "fire", projs);
           },
         },
         {
           name: "r_spiralDoom",
-          duration: 80, cooldown: 90, lastUsed: -9999,
+          duration: 80, cooldown: 120, lastUsed: -9999,
           execute(boss, _p, projs, frame) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 16, 8, 12, "#dc2626", 10, "fire", projs, frame * 0.12);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 12, 7, 9, "#dc2626", 9, "fire", projs, frame * 0.12);
           },
         },
         {
           name: "m_apocalypseSlash",
-          duration: 70, cooldown: 70, lastUsed: -9999,
+          duration: 70, cooldown: 95, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
-            for (let i = 0; i < 12; i++) {
+            for (let i = 0; i < 8; i++) {
               const a = (i - 5.5) * 0.28;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 14, y: Math.sin(a) * 6 }, radius: 11, damage: 18, color: "#fca5a5", fromBoss: true, life: 140, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 12, y: Math.sin(a) * 5 }, radius: 10, damage: 12, color: "#fca5a5", fromBoss: true, life: 140, type: "fire" });
             }
           },
         },
         {
           name: "m_blinkStrike",
-          duration: 80, cooldown: 90, lastUsed: -9999,
+          duration: 80, cooldown: 120, lastUsed: -9999,
           execute(boss, player, projs) {
             boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
             boss.pos.y = Math.max(40, player.pos.y - 40);
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 12, 9, 15, "#ef4444", 11, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 9, 8, 11, "#ef4444", 10, "fire", projs);
           },
         },
       ],
