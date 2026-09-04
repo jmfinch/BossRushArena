@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
-import { Player, BossState, Projectile, FloatingText } from "./types";
+import { Player, BossState, Projectile, FloatingText, WeaponType } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
 import { drawBackground, drawForestBackground, drawOceanBackground, drawBomb, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
 import { BossDefinition, createBossState } from "./bosses";
@@ -28,6 +28,7 @@ const ACTION_LABELS: Record<keyof Keybinds, string> = {
 // ── Props ─────────────────────────────────────────────────────────────────────
 interface Props {
   bossDef: BossDefinition;
+  weapon: WeaponType;
   isBossRush: boolean;
   bossIndex: number;
   totalBosses: number;
@@ -38,17 +39,19 @@ interface Props {
   onHpUpdate?: (hp: number) => void;
 }
 
-type Keys = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; shoot: boolean; };
+type Keys = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; shoot: boolean; ability: boolean; };
 
 let nextProjId = 1;
 function pid() { return nextProjId++; }
 let nextFtId = 1;
 
-export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onExit, playerHp, onHpUpdate }: Props) {
+export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onExit, playerHp, onHpUpdate }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
-  const keysRef = useRef<Keys>({ left: false, right: false, up: false, down: false, jump: false, shoot: false });
+  const keysRef = useRef<Keys>({ left: false, right: false, up: false, down: false, jump: false, shoot: false, ability: false });
   const frameRef = useRef<number>(0);
+  const abilityWasDownRef = useRef(false);
+  const abilityCooldownRef = useRef(0);
 
   const playerRef = useRef<Player>({
     pos: { x: 80, y: bossDef.arena === "ocean" ? CANVAS_H / 2 - 22 : FLOOR_Y - 48 },
@@ -111,6 +114,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     if (e.code === kb.right || e.code === "ArrowRight") k.right = true;
     if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = true;
     if (e.code === "ArrowDown" || e.code === "KeyS") k.down = true;
+    if (e.code === "KeyX") k.ability = true;
     // Space is jump/swim-up only; shooting stays on the configured shoot key.
     if (e.code === kb.shoot && e.code !== "Space") k.shoot = true;
     if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
@@ -123,6 +127,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     if (e.code === kb.right || e.code === "ArrowRight") k.right = false;
     if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = false;
     if (e.code === "ArrowDown" || e.code === "KeyS") k.down = false;
+    if (e.code === "KeyX") k.ability = false;
     if (e.code === kb.shoot && e.code !== "Space") k.shoot = false;
   }, []);
 
@@ -182,17 +187,54 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         }
       }
 
+      const abilityPressed = k.ability && !abilityWasDownRef.current;
+      abilityWasDownRef.current = k.ability;
+      if (abilityCooldownRef.current > 0) abilityCooldownRef.current--;
+
+      // Normal weapon attack: both weapons deal 10 damage.
       if (k.shoot && p.shootCooldown <= 0) {
         p.shootCooldown = SHOOT_COOLDOWN;
-        projectilesRef.current.push({
-          id: pid(),
-          pos: { x: p.pos.x + (p.facing === 1 ? p.w : 0), y: p.pos.y + p.h / 2 },
-          vel: { x: PLAYER_BULLET_SPEED * p.facing, y: 0 },
-          radius: 6, damage: PLAYER_BULLET_DAMAGE, color: "#a5f3fc", fromBoss: false, life: 120, type: "normal",
-        });
+        if (weapon === "sword") {
+          projectilesRef.current.push({
+            id: pid(),
+            pos: { x: p.pos.x + p.w / 2 + p.facing * 30, y: p.pos.y + p.h / 2 },
+            vel: { x: p.facing, y: 0 },
+            radius: 28, damage: PLAYER_BULLET_DAMAGE, color: "#fef3c7", fromBoss: false, life: 3, type: "slash",
+          });
+        } else {
+          projectilesRef.current.push({
+            id: pid(),
+            pos: { x: p.pos.x + (p.facing === 1 ? p.w : 0), y: p.pos.y + p.h / 2 },
+            vel: { x: PLAYER_BULLET_SPEED * p.facing, y: 0 },
+            radius: 6, damage: PLAYER_BULLET_DAMAGE, color: "#a5f3fc", fromBoss: false, life: 120, type: "normal",
+          });
+        }
         playPlayerShoot();
       }
       if (p.shootCooldown > 0) p.shootCooldown--;
+
+      // X ability: one activation per key press, with a short cooldown.
+      if (abilityPressed && abilityCooldownRef.current <= 0) {
+        abilityCooldownRef.current = 180;
+        if (weapon === "sword") {
+          p.vel.x = p.facing * 14;
+          p.vel.y = Math.min(p.vel.y, -2);
+          projectilesRef.current.push({
+            id: pid(),
+            pos: { x: p.pos.x + p.w / 2 + p.facing * 38, y: p.pos.y + p.h / 2 },
+            vel: { x: p.facing * 15, y: 0 },
+            radius: 34, damage: 50, color: "#fbbf24", fromBoss: false, life: 18, type: "great_slash",
+          });
+        } else {
+          projectilesRef.current.push({
+            id: pid(),
+            pos: { x: p.pos.x + (p.facing === 1 ? p.w + 4 : -4), y: p.pos.y + p.h / 2 },
+            vel: { x: PLAYER_BULLET_SPEED * 1.35 * p.facing, y: 0 },
+            radius: 17, damage: 50, color: "#f59e0b", fromBoss: false, life: 120, type: "big_orb",
+          });
+          playPlayerShoot();
+        }
+      }
 
       if (p.iframes > 0) p.iframes--;
 
@@ -682,7 +724,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
       // Player
-      drawPlayer(ctx, player, frame);
+      drawPlayer(ctx, player, frame, weapon);
 
       // HUD
       drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
@@ -734,8 +776,8 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         ctx.font = "12px monospace";
         ctx.textAlign = "center";
         const hint = boss.def.arena === "ocean"
-          ? "A/D: Swim  |  W/Space: Up  |  S/Down: Down  |  Z: Shoot  |  Tab: Pause"
-          : "WASD/Arrows: Move  |  W/Space: Jump  |  Z: Shoot  |  Tab: Pause";
+          ? `A/D: Swim  |  W/Space: Up  |  S/Down: Down  |  Z: ${weapon === "sword" ? "Slash" : "Fire"}  |  X: Ability  |  Tab: Pause`
+          : `WASD/Arrows: Move  |  W/Space: Jump  |  Z: ${weapon === "sword" ? "Slash" : "Fire"}  |  X: Ability  |  Tab: Pause`;
         ctx.fillText(hint, CANVAS_W / 2, CANVAS_H - 24);
         ctx.textAlign = "left";
         ctx.restore();
@@ -784,7 +826,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
 
     animRef.current = requestAnimationFrame(gameLoop);
     return () => { cancelAnimationFrame(animRef.current); };
-  }, [bossDef, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onHpUpdate, playerHp]);
+  }, [bossDef, weapon, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onHpUpdate, playerHp]);
 
   // ── Pause overlay handlers ────────────────────────────────────────────────────
   const handleResume = () => { setPaused(false); setShowSettings(false); };

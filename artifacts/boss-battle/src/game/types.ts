@@ -1,4 +1,5 @@
 export type GameScreen = "menu" | "select" | "fight" | "bossrush" | "victory" | "gameover";
+export type WeaponType = "sword" | "hand_cannon";
 
 export interface Vec2 { x: number; y: number; }
 
@@ -13,7 +14,7 @@ export interface Projectile {
   color: string;
   fromBoss: boolean;
   life: number; // frames until despawn
-  type?: "normal" | "wave" | "laser" | "fire" | "ice" | "poison" | "sand" | "web" | "debris";
+  type?: "normal" | "wave" | "laser" | "fire" | "ice" | "poison" | "sand" | "web" | "debris" | "slash" | "great_slash" | "big_orb";
   // Minion support: projectiles with minionHp act as enemies with their own HP
   minionHp?: number;
   minionMaxHp?: number;

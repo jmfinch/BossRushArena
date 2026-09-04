@@ -1,4 +1,4 @@
-import { BossState, Player, Projectile } from "./types";
+import { BossState, Player, Projectile, WeaponType } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, PLATFORMS } from "./constants";
 
 export function drawBackground(ctx: CanvasRenderingContext2D, gradient: [string, string], frame: number) {
@@ -428,7 +428,7 @@ export function drawPlatforms(ctx: CanvasRenderingContext2D) {
   }
 }
 
-export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, frame: number) {
+export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, frame: number, weapon: WeaponType = "hand_cannon") {
   const { pos, w, h, iframes, status, facing } = player;
 
   if (iframes > 0 && Math.floor(iframes / 4) % 2 === 0) return;
@@ -479,6 +479,35 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, frame:
     ctx.fillRect(pos.x + w - 11, pos.y + h, 8, 10 - legAnim);
   }
 
+  // Equipped weapon
+  const handX = facing === 1 ? pos.x + w : pos.x;
+  const handY = pos.y + h * 0.58;
+  if (weapon === "sword") {
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 4;
+    ctx.shadowColor = "#fbbf24";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(handX + facing * 24, handY - 16);
+    ctx.stroke();
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(handX - facing * 4, handY + 4);
+    ctx.lineTo(handX + facing * 8, handY - 5);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = "#334155";
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.roundRect(handX + facing * 2, handY - 5, facing * 18, 10, 3);
+    ctx.fill();
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(handX + facing * 16, handY - 3, facing * 7, 6);
+  }
+
   ctx.restore();
 }
 
@@ -487,7 +516,39 @@ export function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, fra
   ctx.shadowColor = p.color;
   ctx.shadowBlur = 12;
 
-  if (p.type === "laser") {
+  if (p.type === "slash" || p.type === "great_slash") {
+    const ability = p.type === "great_slash";
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = ability ? 7 : 4;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = ability ? 24 : 12;
+    const direction = p.vel.x >= 0 ? 1 : -1;
+    ctx.beginPath();
+    ctx.arc(p.pos.x, p.pos.y, p.radius * 0.8, direction > 0 ? -1.15 : 2.0, direction > 0 ? 1.15 : 4.3);
+    ctx.stroke();
+    if (ability) {
+      ctx.strokeStyle = "#fff7ed";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.pos.x, p.pos.y, p.radius * 0.58, direction > 0 ? -1.0 : 2.1, direction > 0 ? 1.0 : 4.2);
+      ctx.stroke();
+    }
+  } else if (p.type === "big_orb") {
+    const pulse = 1 + Math.sin(frame * 0.18) * 0.12;
+    const orb = ctx.createRadialGradient(p.pos.x - 5, p.pos.y - 5, 2, p.pos.x, p.pos.y, p.radius * pulse);
+    orb.addColorStop(0, "#fff7ed");
+    orb.addColorStop(0.25, "#fbbf24");
+    orb.addColorStop(1, "#c2410c");
+    ctx.fillStyle = orb;
+    ctx.beginPath();
+    ctx.arc(p.pos.x, p.pos.y, p.radius * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fed7aa";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p.pos.x, p.pos.y, p.radius * pulse + 5, frame * 0.08, frame * 0.08 + Math.PI * 1.5);
+    ctx.stroke();
+  } else if (p.type === "laser") {
     const len = Math.abs(p.vel.x) * 3;
     const grad = ctx.createLinearGradient(p.pos.x - len, p.pos.y, p.pos.x + len, p.pos.y);
     grad.addColorStop(0, "transparent");

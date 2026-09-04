@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import GameEngine from "./game/GameEngine";
 import { ALL_BOSSES } from "./game/bosses";
-import { BossDefinition } from "./game/types";
+import { BossDefinition, WeaponType } from "./game/types";
 import { PLAYER_MAX_HP } from "./game/constants";
 
 type Screen = "menu" | "select" | "fight" | "bossrush" | "victory" | "gameover" | "rush_victory" | "exited";
@@ -12,6 +12,7 @@ export default function App() {
   const [rushIndex, setRushIndex] = useState(0);
   const [rushHp, setRushHp] = useState(PLAYER_MAX_HP);
   const [bossIndex, setBossIndex] = useState(0);
+  const [weapon, setWeapon] = useState<WeaponType>("hand_cannon");
 
   // Hover state for boss cards
   const [hovered, setHovered] = useState<string | null>(null);
@@ -130,6 +131,7 @@ export default function App() {
           <GameEngine
             key={selectedBoss.id}
             bossDef={selectedBoss}
+            weapon={weapon}
             isBossRush={false}
             bossIndex={0}
             totalBosses={1}
@@ -150,6 +152,7 @@ export default function App() {
           <GameEngine
             key={`rush-${rushIndex}`}
             bossDef={boss}
+            weapon={weapon}
             isBossRush={true}
             bossIndex={rushIndex}
             totalBosses={ALL_BOSSES.length}
@@ -246,7 +249,7 @@ export default function App() {
           <span>•</span>
           <span>W / Space: Jump</span>
           <span>•</span>
-          <span>Z / Space: Shoot</span>
+          <span>Z: Attack • X: Ability</span>
         </div>
 
         {/* Boss Rush Banner */}
@@ -268,6 +271,45 @@ export default function App() {
             Fight all {ALL_BOSSES.length} bosses in sequence — health carries over!
           </div>
         </button>
+
+        {/* Weapon selector */}
+        <div className="mb-7 flex flex-col items-center gap-2">
+          <div className="text-xs font-mono tracking-widest text-slate-400 opacity-80">
+            — CHOOSE YOUR WEAPON —
+          </div>
+          <div className="flex gap-3">
+            {([
+              { id: "sword" as const, icon: "⚔️", name: "Sword", detail: "10 damage • Great Slash: 50" },
+              { id: "hand_cannon" as const, icon: "🔫", name: "Hand Cannon", detail: "10 damage • Big Shot: 50" },
+            ]).map((choice) => {
+              const selected = weapon === choice.id;
+              const accent = choice.id === "sword" ? "#fbbf24" : "#38bdf8";
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  onClick={() => setWeapon(choice.id)}
+                  className="group rounded-xl px-5 py-3 text-left transition-all duration-200"
+                  style={{
+                    minWidth: 210,
+                    color: "#f8fafc",
+                    background: selected ? `${accent}22` : "rgba(255,255,255,0.04)",
+                    border: `1.5px solid ${selected ? accent : "rgba(255,255,255,0.12)"}`,
+                    boxShadow: selected ? `0 0 22px ${accent}44` : "none",
+                    transform: selected ? "translateY(-2px)" : "none",
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">{choice.icon}</span>
+                    <span className="font-black tracking-wide">{choice.name}</span>
+                    {selected && <span className="ml-auto text-xs font-mono" style={{ color: accent }}>EQUIPPED</span>}
+                  </div>
+                  <div className="mt-1 pl-9 text-[10px] font-mono text-slate-400">{choice.detail}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Boss Grid */}
         {screen === "menu" && (
