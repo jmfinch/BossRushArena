@@ -357,11 +357,9 @@ export function drawDialogue(ctx: CanvasRenderingContext2D, speaker: string, tex
   }
   ctx.fillText(line1, pX + 46, pY + 40);
   if (line2) ctx.fillText(line2, pX + 46, pY + 58);
-  // Blinking ellipsis indicator at end
-  if (Math.floor(frame * 0) % 2 === 0) {
-    ctx.fillStyle = "#ef4444";
-    ctx.fillText("▶", pX + pW - 24, pY + pH - 12);
-  }
+  // Continue indicator
+  ctx.fillStyle = "#ef4444";
+  ctx.fillText("▶", pX + pW - 24, pY + pH - 12);
   ctx.textAlign = "left";
   ctx.restore();
 }
@@ -562,7 +560,7 @@ export function drawHUD(
   ctx.save();
 
   // ── Boss HP bar (top, wide) ────────────────────────────────────────────────
-  const bossBarW = 700;
+  const bossBarW = 880;
   const bossBarX = (CANVAS_W - bossBarW) / 2;
   const bossBarY = 12;
   const bossBarH = 16;

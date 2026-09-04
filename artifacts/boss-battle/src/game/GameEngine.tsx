@@ -111,7 +111,8 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     if (e.code === kb.right || e.code === "ArrowRight") k.right = true;
     if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = true;
     if (e.code === "ArrowDown" || e.code === "KeyS") k.down = true;
-    if (e.code === kb.shoot || e.code === "Space") k.shoot = true;
+    // Space is jump/swim-up only; shooting stays on the configured shoot key.
+    if (e.code === kb.shoot && e.code !== "Space") k.shoot = true;
     if (["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
   }, []);
 
@@ -122,7 +123,7 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
     if (e.code === kb.right || e.code === "ArrowRight") k.right = false;
     if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = false;
     if (e.code === "ArrowDown" || e.code === "KeyS") k.down = false;
-    if (e.code === kb.shoot || e.code === "Space") k.shoot = false;
+    if (e.code === kb.shoot && e.code !== "Space") k.shoot = false;
   }, []);
 
   useEffect(() => {
@@ -733,8 +734,8 @@ export default function GameEngine({ bossDef, isBossRush, bossIndex, totalBosses
         ctx.font = "12px monospace";
         ctx.textAlign = "center";
         const hint = boss.def.arena === "ocean"
-          ? "A/D: Swim  |  W/S: Up/Down  |  Space: Shoot  |  Tab: Pause"
-          : "WASD/Arrows: Move  |  W/Space: Jump  |  Z/Space: Shoot  |  Tab: Pause";
+          ? "A/D: Swim  |  W/Space: Up  |  S/Down: Down  |  Z: Shoot  |  Tab: Pause"
+          : "WASD/Arrows: Move  |  W/Space: Jump  |  Z: Shoot  |  Tab: Pause";
         ctx.fillText(hint, CANVAS_W / 2, CANVAS_H - 24);
         ctx.textAlign = "left";
         ctx.restore();
