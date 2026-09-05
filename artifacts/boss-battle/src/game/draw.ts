@@ -178,6 +178,75 @@ export function drawOceanBackground(ctx: CanvasRenderingContext2D, frame: number
   ctx.restore();
 }
 
+export function drawSkyPalaceBackground(ctx: CanvasRenderingContext2D, frame: number) {
+  // A bright, high-altitude arena above a sea of clouds.
+  const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+  sky.addColorStop(0, "#172554");
+  sky.addColorStop(0.48, "#38bdf8");
+  sky.addColorStop(1, "#dbeafe");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Sun halo and distant atmospheric glow.
+  const sun = ctx.createRadialGradient(CANVAS_W * 0.78, 70, 8, CANVAS_W * 0.78, 70, 170);
+  sun.addColorStop(0, "rgba(254,249,195,0.9)");
+  sun.addColorStop(0.35, "rgba(253,224,71,0.22)");
+  sun.addColorStop(1, "rgba(253,224,71,0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, CANVAS_W, 230);
+
+  // Slow-moving cloud banks.
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  for (let i = 0; i < 9; i++) {
+    const x = ((i * 137 + frame * (0.12 + (i % 3) * 0.04)) % (CANVAS_W + 180)) - 90;
+    const y = 100 + (i % 4) * 76;
+    const w = 110 + (i % 3) * 42;
+    ctx.fillStyle = i % 2 ? "#f8fafc" : "#e0f2fe";
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * 0.58, 24, 0, 0, Math.PI * 2);
+    ctx.ellipse(x - w * 0.3, y + 8, w * 0.3, 18, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + w * 0.28, y + 5, w * 0.34, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Palace silhouette in the distance.
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = "#1e3a8a";
+  ctx.fillRect(120, FLOOR_Y - 174, CANVAS_W - 240, 174);
+  for (const x of [160, 290, 420, 550, 680, 810]) {
+    ctx.fillRect(x, FLOOR_Y - 238, 28, 238);
+    ctx.beginPath();
+    ctx.moveTo(x - 16, FLOOR_Y - 238);
+    ctx.lineTo(x + 14, FLOOR_Y - 278);
+    ctx.lineTo(x + 44, FLOOR_Y - 238);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(CANVAS_W / 2, FLOOR_Y - 174, 100, Math.PI, 0);
+  ctx.fill();
+  ctx.restore();
+
+  // Rooftop platform: white marble with gold trim.
+  const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
+  floor.addColorStop(0, "#f8fafc");
+  floor.addColorStop(0.14, "#cbd5e1");
+  floor.addColorStop(1, "#64748b");
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 5);
+  ctx.fillStyle = "#fef3c7";
+  ctx.globalAlpha = 0.7;
+  for (let x = 20; x < CANVAS_W; x += 80) {
+    ctx.fillRect(x, FLOOR_Y + 24, 2, CANVAS_H - FLOOR_Y - 24);
+  }
+  ctx.globalAlpha = 1;
+}
+
 export function drawHellBackground(ctx: CanvasRenderingContext2D, frame: number) {
   // Dark red sky
   const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);

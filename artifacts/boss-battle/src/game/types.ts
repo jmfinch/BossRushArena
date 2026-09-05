@@ -82,7 +82,7 @@ export interface BossDefinition {
   bgGradient: [string, string];
   drawBoss: (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => void;
   // Optional special arena type
-  arena?: "standard" | "forest" | "ocean" | "hell" | "void";
+  arena?: "standard" | "forest" | "ocean" | "sky" | "hell" | "void";
 }
 
 export interface BossState {

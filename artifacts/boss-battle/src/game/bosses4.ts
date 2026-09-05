@@ -335,8 +335,8 @@ export const scylla: BossDefinition = {
   maxHp: 820,
   w: 78,
   h: 106,
-  bgGradient: ["#082f49", "#020617"],
-  arena: "ocean",
+  bgGradient: ["#172554", "#dbeafe"],
+  arena: "sky",
   phases: [
     {
       hpThreshold: 1,

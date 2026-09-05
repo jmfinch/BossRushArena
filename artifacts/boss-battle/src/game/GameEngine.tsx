@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { Player, BossState, Projectile, FloatingText, WeaponType } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
-import { drawBackground, drawForestBackground, drawOceanBackground, drawBomb, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
+import { drawBackground, drawForestBackground, drawOceanBackground, drawSkyPalaceBackground, drawBomb, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
 import { BossDefinition, createBossState } from "./bosses";
 import { playStep, playPlayerShoot, playBossShoot, playPlayerHit, playBossHit, startBossMusic, stopBossMusic, playVictory, resumeAudio, setAudioMuted } from "./audio";
 
@@ -759,6 +759,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       if (boss.def.arena === "forest") drawForestBackground(ctx, frame);
       else if (boss.def.arena === "ocean") drawOceanBackground(ctx, frame);
+      else if (boss.def.arena === "sky") drawSkyPalaceBackground(ctx, frame);
       else drawBackground(ctx, boss.def.bgGradient, frame);
 
       // Shadow Golem glowing floor
