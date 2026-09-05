@@ -1099,6 +1099,7 @@ import {
   arachnia,
 } from "./bosses2";
 import { cerberus, satan, calamitas } from "./bosses3";
+import { maledictus, scylla, vharos } from "./bosses4";
 
 export const ALL_BOSSES: BossDefinition[] = [
   sandworm,
@@ -1121,6 +1122,9 @@ export const ALL_BOSSES: BossDefinition[] = [
   arachnia,
   cerberus,
   satan,
+  maledictus,
+  scylla,
+  vharos,
   calamitas,
 ];
 

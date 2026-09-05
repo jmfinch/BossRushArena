@@ -71,6 +71,9 @@ export default function App() {
     arachnia: "from-teal-900 to-teal-950",
     cerberus: "from-red-950 to-red-950",
     satan: "from-rose-950 to-red-950",
+    maledictus: "from-cyan-950 to-slate-950",
+    scylla: "from-sky-900 to-cyan-950",
+    vharos: "from-violet-950 to-indigo-950",
     calamitas: "from-neutral-950 to-red-950",
   };
 
@@ -96,6 +99,9 @@ export default function App() {
     arachnia: "🕷️",
     cerberus: "🐕",
     satan: "😈",
+    maledictus: "☠️",
+    scylla: "⚓",
+    vharos: "🌌",
     calamitas: "💀",
   };
 
@@ -121,6 +127,9 @@ export default function App() {
     arachnia: "#2dd4bf",
     cerberus: "#f87171",
     satan: "#ef4444",
+    maledictus: "#22d3ee",
+    scylla: "#7dd3fc",
+    vharos: "#a78bfa",
     calamitas: "#dc2626",
   };
 
@@ -348,7 +357,7 @@ export default function App() {
                         {boss.name}
                       </div>
                       <div className="text-xs font-mono opacity-60 mb-2" style={{ color: accent }}>
-                        {boss.subtitle}
+                        {boss.id === "calamitas" ? `FINAL BOSS • ${boss.subtitle}` : boss.subtitle}
                       </div>
                       <p className="text-xs text-slate-400 leading-relaxed mb-3">
                         {boss.lore}

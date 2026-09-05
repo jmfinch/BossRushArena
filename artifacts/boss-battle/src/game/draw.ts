@@ -428,7 +428,13 @@ export function drawPlatforms(ctx: CanvasRenderingContext2D) {
   }
 }
 
-export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, frame: number, weapon: WeaponType = "hand_cannon") {
+export function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  player: Player,
+  frame: number,
+  weapon: WeaponType = "hand_cannon",
+  swordSwingFrames = 0,
+) {
   const { pos, w, h, iframes, status, facing } = player;
 
   if (iframes > 0 && Math.floor(iframes / 4) % 2 === 0) return;
@@ -483,20 +489,44 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: Player, frame:
   const handX = facing === 1 ? pos.x + w : pos.x;
   const handY = pos.y + h * 0.58;
   if (weapon === "sword") {
+    const swinging = swordSwingFrames > 0;
+    const swingProgress = swinging ? 1 - swordSwingFrames / 18 : 0;
+    const swordAngle = facing === 1
+      ? (swinging ? -1.45 + swingProgress * 2.9 : -0.6)
+      : (swinging ? Math.PI + 1.45 - swingProgress * 2.9 : Math.PI + 0.6);
+    const bladeLength = swinging ? 34 : 25;
+
+    ctx.save();
+    ctx.translate(handX, handY);
+    ctx.rotate(swordAngle);
     ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 4;
+    ctx.lineWidth = swinging ? 5 : 4;
     ctx.shadowColor = "#fbbf24";
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = swinging ? 18 : 10;
     ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(handX + facing * 24, handY - 16);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(bladeLength, 0);
     ctx.stroke();
     ctx.strokeStyle = "#fbbf24";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(handX - facing * 4, handY + 4);
-    ctx.lineTo(handX + facing * 8, handY - 5);
+    ctx.moveTo(-5, 4);
+    ctx.lineTo(8, -4);
     ctx.stroke();
+    ctx.restore();
+
+    // Bright motion trail during the swing.
+    if (swinging) {
+      ctx.strokeStyle = "rgba(251,191,36,0.65)";
+      ctx.lineWidth = 2;
+      ctx.shadowColor = "#fbbf24";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      const start = facing === 1 ? -1.3 : Math.PI + 1.3;
+      const end = facing === 1 ? start + 1.8 * swingProgress : start - 1.8 * swingProgress;
+      ctx.arc(handX, handY, 30, start, end, facing === -1);
+      ctx.stroke();
+    }
   } else {
     ctx.fillStyle = "#334155";
     ctx.shadowColor = "#38bdf8";

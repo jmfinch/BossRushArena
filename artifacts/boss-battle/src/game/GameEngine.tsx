@@ -52,6 +52,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
   const frameRef = useRef<number>(0);
   const abilityWasDownRef = useRef(false);
   const abilityCooldownRef = useRef(0);
+  const swordSwingRef = useRef(0);
 
   const playerRef = useRef<Player>({
     pos: { x: 80, y: bossDef.arena === "ocean" ? CANVAS_H / 2 - 22 : FLOOR_Y - 48 },
@@ -154,6 +155,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       const p = playerRef.current;
       const k = keysRef.current;
       const frame = frameRef.current;
+      if (swordSwingRef.current > 0) swordSwingRef.current--;
 
       if (bossDef.arena === "ocean") {
         // ── SWIMMING MODE ──────────────────────────────────────────────────────
@@ -195,6 +197,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       if (k.shoot && p.shootCooldown <= 0) {
         p.shootCooldown = SHOOT_COOLDOWN;
         if (weapon === "sword") {
+          swordSwingRef.current = 12;
           projectilesRef.current.push({
             id: pid(),
             pos: { x: p.pos.x + p.w / 2 + p.facing * 30, y: p.pos.y + p.h / 2 },
@@ -217,6 +220,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       if (abilityPressed && abilityCooldownRef.current <= 0) {
         abilityCooldownRef.current = 180;
         if (weapon === "sword") {
+          swordSwingRef.current = 18;
           p.vel.x = p.facing * 14;
           p.vel.y = Math.min(p.vel.y, -2);
           projectilesRef.current.push({
@@ -289,6 +293,107 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       if (boss.iframes > 0) boss.iframes--;
       if (boss.hp < prevBossHpRef.current) playBossHit();
       prevBossHpRef.current = boss.hp;
+
+      // ─── MALEDICTUS: Emperor's phase 2 dive ───────────────────────────────────
+      // The rise is deliberately telegraphed for three seconds before the cyan
+      // skeleton commits to a fast, single-hit lunge.
+      if (boss.def.id === "maledictus" && boss.state.maledictusDivePhase) {
+        boss.state.maledictusDiveTimer = ((boss.state.maledictusDiveTimer as number) ?? 0) + 1;
+        const t = boss.state.maledictusDiveTimer as number;
+        const divePhase = boss.state.maledictusDivePhase as string;
+        const centerX = CANVAS_W / 2 - boss.def.w / 2;
+
+        if (divePhase === "rise") {
+          boss.pos.x += Math.sign(centerX - boss.pos.x) * Math.min(Math.abs(centerX - boss.pos.x), 6);
+          boss.pos.y += Math.sign(38 - boss.pos.y) * Math.min(Math.abs(38 - boss.pos.y), 5);
+          if (t >= 180) {
+            const dx = player.pos.x + player.w / 2 - (boss.pos.x + boss.def.w / 2);
+            const dy = player.pos.y + player.h / 2 - (boss.pos.y + boss.def.h / 2);
+            const dist = Math.hypot(dx, dy) || 1;
+            boss.state.maledictusDivePhase = "lunge";
+            boss.state.maledictusDiveTimer = 0;
+            boss.vel.x = dx / dist * 16;
+            boss.vel.y = dy / dist * 16;
+            projs.push({
+              id: pid(),
+              pos: { x: boss.pos.x + boss.def.w / 2, y: boss.pos.y + boss.def.h / 2 },
+              vel: { x: dx / dist * 16, y: dy / dist * 16 },
+              radius: 22, damage: 30, color: "#67e8f9", fromBoss: true, life: 42, type: "laser",
+            });
+          }
+        } else {
+          boss.pos.x += boss.vel.x;
+          boss.pos.y += boss.vel.y;
+          if (t >= 42 || boss.pos.x < -boss.def.w || boss.pos.x > CANVAS_W + boss.def.w || boss.pos.y > CANVAS_H + boss.def.h) {
+            boss.state.maledictusDivePhase = undefined;
+            boss.state.maledictusDiveTimer = 0;
+            boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, boss.pos.x));
+            boss.pos.y = FLOOR_Y - boss.def.h;
+            boss.vel.x = 0;
+            boss.vel.y = 0;
+            boss.currentAttack = null;
+            boss.attackTimer = 0;
+            boss.actionTimer = 65;
+          }
+        }
+        return;
+      }
+
+      // ─── SCYLLA: Ceraunus ground-smash ────────────────────────────────────────
+      if (boss.def.id === "scylla" && boss.state.scyllaSlamPhase) {
+        boss.state.scyllaSlamTimer = ((boss.state.scyllaSlamTimer as number) ?? 0) + 1;
+        const t = boss.state.scyllaSlamTimer as number;
+        const centerX = CANVAS_W / 2 - boss.def.w / 2;
+        const slamPhase = boss.state.scyllaSlamPhase as string;
+
+        if (slamPhase === "move") {
+          boss.pos.x += Math.sign(centerX - boss.pos.x) * Math.min(Math.abs(centerX - boss.pos.x), 7);
+          boss.pos.y = FLOOR_Y - boss.def.h;
+          if (Math.abs(centerX - boss.pos.x) < 8) {
+            boss.state.scyllaSlamPhase = "windup";
+            boss.state.scyllaSlamTimer = 0;
+          }
+        } else if (slamPhase === "windup") {
+          boss.pos.y = FLOOR_Y - boss.def.h - Math.abs(Math.sin(t * 0.18)) * 5;
+          if (t >= 120) {
+            boss.state.scyllaSlamPhase = "jump";
+            boss.state.scyllaSlamTimer = 0;
+            boss.vel.y = -18;
+          }
+        } else if (slamPhase === "jump") {
+          boss.vel.y += GRAVITY * 1.6;
+          boss.pos.y += boss.vel.y;
+          if (boss.pos.y + boss.def.h >= FLOOR_Y) {
+            boss.pos.y = FLOOR_Y - boss.def.h;
+            boss.vel.y = 0;
+            boss.state.scyllaSlamPhase = "shockwave";
+            boss.state.scyllaSlamTimer = 0;
+            boss.state.shockwave = {
+              x: boss.pos.x + boss.def.w / 2, y: FLOOR_Y, radius: 10, maxRadius: 480,
+            } as ShockwaveState;
+          }
+        } else if (slamPhase === "shockwave") {
+          const sw = boss.state.shockwave as ShockwaveState | null;
+          if (sw) {
+            sw.radius += 8;
+            const playerNearGround = player.pos.y + player.h > FLOOR_Y - 130;
+            const ringDistance = Math.abs(player.pos.x + player.w / 2 - sw.x) - sw.radius;
+            if (playerNearGround && player.iframes <= 0 && Math.abs(ringDistance) < 34) {
+              player.hp = Math.max(0, player.hp - 30);
+              player.iframes = 50;
+            }
+            if (sw.radius >= sw.maxRadius) {
+              boss.state.shockwave = null;
+              boss.state.scyllaSlamPhase = undefined;
+              boss.state.scyllaSlamTimer = 0;
+              boss.currentAttack = null;
+              boss.attackTimer = 0;
+              boss.actionTimer = 70;
+            }
+          }
+        }
+        return;
+      }
 
       // ─── SANDWORM: Ground Slam (phase 2 only) ────────────────────────────────
       if (boss.def.id === "sandworm" && boss.state.slamming && boss.phase >= 1) {
@@ -506,7 +611,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       // Chase player (skip for stationary forest bosses; ocean bosses also track Y)
       if (boss.def.arena !== "forest") {
         const dx = (player.pos.x + player.w / 2) - (boss.pos.x + boss.def.w / 2);
-        const minDist = 160;
+        const minDist = boss.def.id === "scylla" ? 72 : 160;
         if (Math.abs(dx) > minDist) boss.vel.x = Math.sign(dx) * currentPhase.speed;
         else boss.vel.x *= 0.85;
         if (boss.def.arena === "ocean") {
@@ -724,7 +829,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
       // Player
-      drawPlayer(ctx, player, frame, weapon);
+      drawPlayer(ctx, player, frame, weapon, swordSwingRef.current);
 
       // HUD
       drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);

@@ -140,6 +140,18 @@ export function playBossShoot(bossId: string) {
       playOsc(60, "sine", 0.18, 0.005, 0.03, 0.15, 20);
       playOsc(800, "sawtooth", 0.08, 0.001, 0.01, 0.1, 200);
       break;
+    case "maledictus":
+      playOsc(720, "sine", 0.12, 0.001, 0.02, 0.12, 180);
+      playOsc(110, "triangle", 0.11, 0.004, 0.02, 0.12, 45);
+      break;
+    case "scylla":
+      playOsc(240, "sawtooth", 0.12, 0.003, 0.03, 0.12, 75);
+      playOsc(980, "triangle", 0.07, 0.001, 0.01, 0.1, 360);
+      break;
+    case "vharos":
+      playOsc(90, "square", 0.14, 0.004, 0.03, 0.14, 30);
+      playOsc(520, "sine", 0.08, 0.001, 0.02, 0.1, 130);
+      break;
     default:
       playOsc(300, "sawtooth", 0.1, 0.003, 0.01, 0.09, 100);
   }
@@ -364,6 +376,24 @@ export function startBossMusic(bossId: string) {
       bass: [33, 33, 39, 33, 46, 39, 33, 31],
       mel: [523, 0, 622, 740, 0, 831, 740, 622],
       bassType: "sawtooth", melType: "square",
+    },
+    maledictus: {
+      bpm: 104,
+      bass: [41, 0, 49, 41, 37, 0, 44, 0],
+      mel: [330, 0, 392, 440, 0, 370, 330, 0],
+      bassType: "triangle", melType: "sine",
+    },
+    scylla: {
+      bpm: 122,
+      bass: [49, 49, 56, 49, 61, 56, 49, 44],
+      mel: [262, 0, 330, 392, 0, 349, 294, 0],
+      bassType: "sawtooth", melType: "triangle",
+    },
+    vharos: {
+      bpm: 136,
+      bass: [37, 0, 44, 49, 37, 0, 55, 49],
+      mel: [185, 0, 277, 330, 0, 247, 220, 0],
+      bassType: "square", melType: "sawtooth",
     },
   };
 
