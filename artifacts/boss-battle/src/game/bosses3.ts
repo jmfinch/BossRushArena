@@ -107,6 +107,7 @@ export const cerberus: BossDefinition = {
   name: "Cerberus",
   subtitle: "Guardian of Hell",
   lore: "The three-headed hound bound to the gates of the underworld. Its bark alone can shatter bone. Those who meet its eyes are already damned.",
+  introText:"The Ground shakes, And the three-headed hound comes rushing through the gates.",
   maxHp: 600,
   w: 110, h: 90,
   bgGradient: ["#1a0000", "#0d0000"],
@@ -364,6 +365,7 @@ export const satan: BossDefinition = {
   name: "Satan",
   subtitle: "Demon King of Hell",
   lore: "The fallen sovereign who rules the nine circles. His wrath reshapes the infernal landscape. The condemned worship and fear him in equal measure.",
+  introText: "The Torches light up the arena. And the demon king stands up from his throne.",
   maxHp: 700,
   w: 90, h: 110,
   bgGradient: ["#1a0000", "#0d0000"],
@@ -575,10 +577,12 @@ export const calamitas: BossDefinition = {
   name: "Calamitas",
   subtitle: "Lord of Chaos",
   lore: "The sovereign of pure entropy. Reality unravels in his presence. He wields the Chaos Bringer and the Necrobloxicon — instruments of universal annihilation.",
+  introText:
+   "You have reached the end, mortal. Your world will be no more. Let the Chaos, BEGIN!",
   maxHp: 1000,
   w: 62, h: 82,
   bgGradient: ["#0a0000", "#000000"],
-  arena: "void",
+  arena: "chaos",
   phases: [
     {
       hpThreshold: 1.0,

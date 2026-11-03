@@ -755,6 +755,7 @@ const handleEndlessGameOver = useCallback(() => {
     scylla: "⛈️",
     clawdian: "🦀",
     vharos: "🌌",
+    obliterator: "⚙",
     calamitas: "💀",
     arceus: "✦",
   };
@@ -786,6 +787,7 @@ const handleEndlessGameOver = useCallback(() => {
     clawdian: "#ef4469",
     scylla: "#7dd3fc",
     vharos: "#a78bfa",
+    obliterator: "#3cff5c",
     calamitas: "#dc2626",
     arceus: "#facc15",
   };

@@ -1466,10 +1466,9 @@ export const arceus: BossDefinition = {
   name: "ARCEUS",
   subtitle: "God of Boss Rush Arena",
   lore:
-    "The true power above the Boss Rush. Not a joke, not a hidden challenger — the final god standing beyond every arena.",
+    "The final god standing beyond every arena. This god is no joke. — This is the true final battle above it all.",
   introText:
-    "Every battle led here. The Boss Rush itself now stands against you.",
-
+    "You have reached the top of the world. I, ARCEUS, have arrived. Let's end this. Once and for All.",
   // Matching Cateus for now; easy to raise later if you want an even longer fight.
   maxHp: 10000,
   w: 168,
