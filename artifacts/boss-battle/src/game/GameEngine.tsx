@@ -1,9 +1,82 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
-import { Player, BossState, Projectile, FloatingText, WeaponType } from "./types";
+import { Player, BossState, Projectile, FloatingText, WeaponType, PlayerSkin, } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
-import { drawBackground, drawForestBackground, drawOceanBackground, drawSkyPalaceBackground, drawBomb, drawPlatforms, drawPlayer, drawProjectile, drawHUD, drawOverlayText, drawShockwave, drawGlowingFloor, drawSlamWarning, ShockwaveState } from "./draw";
+import {
+  drawBackground,
+  drawForestBackground,
+  drawDesertBackground,
+  drawSwampBackground,
+  drawWitchTowerTopBackground,
+  drawOceanBackground,
+  drawHiveBackground,
+  drawCorruptedServerBackground,
+  drawVolcanoBackground,
+  drawHellGateBackground,
+  drawHellThroneBackground,
+  drawBlizzardPeakBackground,
+  drawSkyPalaceGateBackground,
+  drawSkyPalaceInteriorBackground,
+  drawSkyPalaceTopBackground,
+  drawObliteratorTempleBackground,
+  drawMaledictusHallBackground,
+  drawCrystalCavernBackground,
+  drawChaosBackground,
+  drawCateusArenaBackground,
+  drawArceusArenaBackground,
+  drawBomb,
+  drawPlatforms,
+  drawVoidBackground,
+  drawAstralHaloBackground,
+  drawVoidPlatforms,
+  drawPlayer,
+  drawPixelSword,
+  drawArenaHazards,
+  drawArenaDestruction,
+  drawBossVictoryAftermath,
+  drawBossEntranceEffects,
+  drawObliteratorEntrance,
+  drawBossDeathSequence,
+  getBossDeathDuration,
+  drawBossPhase2Transformation,
+  getBossPhase2Duration,
+  drawProjectile,
+  drawHUD,
+  drawOverlayText,
+  drawShockwave,
+  drawGlowingFloor,
+  drawSlamWarning,
+  type ShockwaveState,
+} from "./draw";
 import { BossDefinition, createBossState } from "./bosses";
-import { playStep, playPlayerShoot, playBossShoot, playPlayerHit, playBossHit, startBossMusic, stopBossMusic, playVictory, resumeAudio, setAudioMuted } from "./audio";
+import {
+  DEFAULT_PLAYER_UPGRADES,
+  PlayerUpgradeState,
+} from "./playerUpgrades";
+
+import {
+  CheatSettings,
+  DEFAULT_CHEAT_SETTINGS,
+  getCheatAdjustedMaxHp,
+} from "./cheatSettings";
+import {
+  drawBossDesperationEffects,
+  tryActivateBossDesperation,
+  updateBossDesperation,
+} from "./bossDesperation";
+import { drawBossPhase3Transformation, getBossPhase3Duration } from "./phase3Transformations";
+import {
+  playStep,
+  playPlayerShoot,
+  playBossShoot,
+  playPlayerHit,
+  playBossHit,
+  startBossMusic,
+  setBossMusicStage,
+  stopBossMusic,
+  playVictory,
+  resumeAudio,
+  setAudioMuted,
+} from "./audio";
 
 // ── Keybind types ──────────────────────────────────────────────────────────────
 interface Keybinds { left: string; right: string; jump: string; shoot: string; }
@@ -29,14 +102,18 @@ const ACTION_LABELS: Record<keyof Keybinds, string> = {
 interface Props {
   bossDef: BossDefinition;
   weapon: WeaponType;
+  skin: PlayerSkin;
   isBossRush: boolean;
+  isEndless?: boolean;
   bossIndex: number;
   totalBosses: number;
-  onVictory: () => void;
+  onVictory: (finalHp?: number) => void;
   onGameOver: () => void;
   onExit: () => void;
   playerHp?: number;
   onHpUpdate?: (hp: number) => void;
+  playerUpgrades?: PlayerUpgradeState;
+  cheatSettings?: CheatSettings;
 }
 
 type Keys = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; shoot: boolean; ability: boolean; };
@@ -44,22 +121,184 @@ type Keys = { left: boolean; right: boolean; up: boolean; down: boolean; jump: b
 let nextProjId = 1;
 function pid() { return nextProjId++; }
 let nextFtId = 1;
+const BOSS_INTRO_FRAMES = 240;
 
-export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onExit, playerHp, onHpUpdate }: Props) {
+function getBossPhase2Subtitle(bossId: string): string {
+  const subtitles: Record<string, string> = {
+    ukko:
+      "The storm answers his fury.",
+
+    sandworm:
+      "As the dust blows, it becomes enraged.",
+
+    temple_golem:
+      "The ancient core burns brighter.",
+
+    ocean_leviathan:
+      "The depths churn as the beast awakens.",
+
+    ignarath:
+      "The mountain cracks beneath his rage.",
+
+    dragon_tyrant:
+      "The fires burst out as the battle goes on.",
+
+    plague_bringer:
+      "The plague thickens, choking the battlefield.",
+
+    mirefall:
+      "The swamp itself rises to defend its master.",
+
+    frost_titan:
+      "The blizzard howls with renewed fury.",
+
+    crystallex:
+      "The crystal heart resonates with violent power.",
+
+    shadow_golem:
+      "The darkness consumes what remains of its restraint.",
+
+    void_leviathan:
+      "The void bends as the leviathan fully awakens.",
+
+    zyx:
+      "The hive roars as its guardian enters a frenzy.",
+
+    arachnia:
+      "Her web tightens around the arena.",
+
+    gorgath:
+      "The temple's guardian unleashes its true strength.",
+
+    clawdian:
+      "The Warden abandons restraint.",
+
+    scylla:
+      "The storm crown answers its Empress.",
+
+    eclipse_specter:
+      "Light and darkness collapse into one.",
+
+    nexus:
+      "Corruption spreads through every system.",
+
+    seraphel:
+      "Radiance pours from the breaking seal.",
+
+    malachar:
+      "The curse deepens as the battle drags on.",
+
+    maledictus:
+      "The Emperor of Curse unleashes his full power.",
+
+    vharos:
+      "The stars spiral faster around the Starforged King.",
+
+    cerberus:
+      "The fires of Hell ignite within all three heads.",
+
+    satan:
+      "Hell itself bends to its master's rage.",
+
+    obliterator:
+      "The ancient core is unsealed.",
+
+    calamitas:
+      "Chaos erupts as the final calamity awakens.",
+
+    cateus:
+      "The arena bows as its god reveals more of his power.",
+
+    arceus:
+      "Golden light floods the Rush as its true god awakens.",
+  };
+
+  return (
+    subtitles[bossId] ??
+    "The battle enters its final stage."
+  );
+}
+
+function getBossPhase3Subtitle(bossId: string): string {
+  if (bossId === "void_leviathan") {
+    return "The void calls your name as it roars.";
+  }
+
+  if (bossId === "calamitas") {
+    return "The world nears it's end as The Event begins.";
+  }
+
+  return "The final phase begins.";
+}
+
+export default function GameEngine({
+  bossDef,
+  weapon,
+  skin,
+  isBossRush,
+  isEndless = false,
+  bossIndex,
+  totalBosses,
+  onVictory,
+  onGameOver,
+  onExit,
+  playerHp,
+  onHpUpdate,
+  playerUpgrades = DEFAULT_PLAYER_UPGRADES,
+  cheatSettings = DEFAULT_CHEAT_SETTINGS,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
   const keysRef = useRef<Keys>({ left: false, right: false, up: false, down: false, jump: false, shoot: false, ability: false });
   const frameRef = useRef<number>(0);
+  const hazardFrameRef = useRef<number>(0);
   const abilityWasDownRef = useRef(false);
   const abilityCooldownRef = useRef(0);
   const swordSwingRef = useRef(0);
 
   const playerRef = useRef<Player>({
-    pos: { x: 80, y: bossDef.arena === "ocean" ? CANVAS_H / 2 - 22 : FLOOR_Y - 48 },
+    pos:
+  bossDef.arena === "void"
+    ? {
+        x: PLATFORMS[0].x + 30,
+        y: PLATFORMS[0].y - 44,
+      }
+    : {
+        // Blizzard Peak has a shelter cave on the far left, so start the
+        // player outside it instead of spawning already sheltered.
+        x: bossDef.arena === "blizzard_peak" ? 260 : 80,
+        y:
+          (
+            bossDef.arena === "ocean" ||
+            bossDef.id === "cateus" ||
+            bossDef.id === "arceus" ||
+            (bossDef.arena as string) === "cateus_sky" ||
+            (bossDef.arena as string) === "arceus_heaven"
+          )
+            ? CANVAS_H / 2 - 22
+            : FLOOR_Y - 48,
+      },
     vel: { x: 0, y: 0 },
     w: 28, h: 44,
-    hp: playerHp ?? PLAYER_MAX_HP,
-    maxHp: PLAYER_MAX_HP,
+    hp: Math.min(
+      playerHp ??
+        getCheatAdjustedMaxHp(
+          cheatSettings,
+          PLAYER_MAX_HP +
+            playerUpgrades.maxHpBonus
+        ),
+      getCheatAdjustedMaxHp(
+        cheatSettings,
+        PLAYER_MAX_HP +
+          playerUpgrades.maxHpBonus
+      )
+    ),
+    maxHp:
+      getCheatAdjustedMaxHp(
+        cheatSettings,
+        PLAYER_MAX_HP +
+          playerUpgrades.maxHpBonus
+      ),
     onGround: false,
     iframes: 0,
     shootCooldown: 0,
@@ -69,7 +308,8 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
   const bossRef = useRef<BossState>(createBossState(bossDef));
   const projectilesRef = useRef<Projectile[]>([]);
   const floatingTextsRef = useRef<FloatingText[]>([]);
-  const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(null);
+  const introTimerRef = useRef(BOSS_INTRO_FRAMES);
+  const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>({ text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
   const doneRef = useRef<boolean>(false);
   const prevPlayerHpRef = useRef<number>(playerHp ?? PLAYER_MAX_HP);
   const prevBossHpRef = useRef<number>(bossDef.maxHp);
@@ -81,6 +321,12 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
   const [keybinds, setKeybinds] = useState<Keybinds>(DEFAULT_KEYBINDS);
   const [remapping, setRemapping] = useState<keyof Keybinds | null>(null);
 
+  // ── Mobile / touch controls ──────────────────────────────────────────────────
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [showRotateHint, setShowRotateHint] = useState(false);
+  const [joystickKnob, setJoystickKnob] = useState({ x: 0, y: 0 });
+  const joystickPointerRef = useRef<number | null>(null);
+
   // Refs synced to UI state (game loop reads these)
   const pausedRef = useRef(false);
   const keybindsRef = useRef<Keybinds>(DEFAULT_KEYBINDS);
@@ -90,6 +336,240 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
   useEffect(() => { keybindsRef.current = keybinds; }, [keybinds]);
   useEffect(() => { setAudioMuted(!soundOn); }, [soundOn]);
   useEffect(() => { remappingRef.current = remapping; }, [remapping]);
+
+  // Detect phones/tablets and show a landscape hint on portrait screens.
+  useEffect(() => {
+    const syncTouchLayout = () => {
+      const coarsePointer =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(pointer: coarse)").matches;
+
+      const touchCapable =
+        coarsePointer ||
+        (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
+
+      const portrait =
+        touchCapable &&
+        window.innerHeight > window.innerWidth;
+
+      setIsTouchDevice(touchCapable);
+      setShowRotateHint(portrait);
+
+      if (portrait) {
+        const k = keysRef.current;
+        k.left = false;
+        k.right = false;
+        k.up = false;
+        k.down = false;
+        k.jump = false;
+        k.shoot = false;
+        k.ability = false;
+        setJoystickKnob({ x: 0, y: 0 });
+        joystickPointerRef.current = null;
+      }
+    };
+
+    syncTouchLayout();
+
+    window.addEventListener(
+      "resize",
+      syncTouchLayout
+    );
+
+    window.addEventListener(
+      "orientationchange",
+      syncTouchLayout
+    );
+
+    return () => {
+      window.removeEventListener(
+        "resize",
+        syncTouchLayout
+      );
+
+      window.removeEventListener(
+        "orientationchange",
+        syncTouchLayout
+      );
+    };
+  }, []);
+
+  const releaseMobileMovement =
+    useCallback(() => {
+      const k = keysRef.current;
+
+      k.left = false;
+      k.right = false;
+      k.up = false;
+      k.down = false;
+
+      setJoystickKnob({
+        x: 0,
+        y: 0,
+      });
+    }, []);
+
+  const updateMobileJoystick =
+    useCallback(
+      (
+        e: React.PointerEvent<HTMLDivElement>
+      ) => {
+        const rect =
+          e.currentTarget.getBoundingClientRect();
+
+        const centerX =
+          rect.left +
+          rect.width / 2;
+
+        const centerY =
+          rect.top +
+          rect.height / 2;
+
+        const rawX =
+          e.clientX - centerX;
+
+        const rawY =
+          e.clientY - centerY;
+
+        const maxDistance =
+          rect.width * 0.32;
+
+        const distance =
+          Math.hypot(
+            rawX,
+            rawY
+          ) || 1;
+
+        const scale =
+          Math.min(
+            1,
+            maxDistance / distance
+          );
+
+        const knobX =
+          rawX * scale;
+
+        const knobY =
+          rawY * scale;
+
+        setJoystickKnob({
+          x: knobX,
+          y: knobY,
+        });
+
+        const normalizedX =
+          knobX / maxDistance;
+
+        const normalizedY =
+          knobY / maxDistance;
+
+        const deadZone = 0.24;
+
+        const k =
+          keysRef.current;
+
+        k.left =
+          normalizedX < -deadZone;
+
+        k.right =
+          normalizedX > deadZone;
+
+        k.up =
+          normalizedY < -deadZone;
+
+        k.down =
+          normalizedY > deadZone;
+      },
+      []
+    );
+
+  const handleJoystickPointerDown =
+    useCallback(
+      (
+        e: React.PointerEvent<HTMLDivElement>
+      ) => {
+        e.preventDefault();
+        resumeAudio();
+
+        joystickPointerRef.current =
+          e.pointerId;
+
+        e.currentTarget.setPointerCapture(
+          e.pointerId
+        );
+
+        updateMobileJoystick(e);
+      },
+      [updateMobileJoystick]
+    );
+
+  const handleJoystickPointerMove =
+    useCallback(
+      (
+        e: React.PointerEvent<HTMLDivElement>
+      ) => {
+        if (
+          joystickPointerRef.current !==
+          e.pointerId
+        ) {
+          return;
+        }
+
+        e.preventDefault();
+        updateMobileJoystick(e);
+      },
+      [updateMobileJoystick]
+    );
+
+  const handleJoystickPointerEnd =
+    useCallback(
+      (
+        e: React.PointerEvent<HTMLDivElement>
+      ) => {
+        if (
+          joystickPointerRef.current !==
+          e.pointerId
+        ) {
+          return;
+        }
+
+        joystickPointerRef.current = null;
+        releaseMobileMovement();
+      },
+      [releaseMobileMovement]
+    );
+
+  const setMobileKey =
+    useCallback(
+      (
+        key:
+          | "up"
+          | "shoot"
+          | "ability",
+        down: boolean
+      ) => {
+        if (down) {
+          resumeAudio();
+        }
+
+        keysRef.current[key] = down;
+      },
+      []
+    );
+
+  useEffect(() => {
+    return () => {
+      const k = keysRef.current;
+
+      k.left = false;
+      k.right = false;
+      k.up = false;
+      k.down = false;
+      k.jump = false;
+      k.shoot = false;
+      k.ability = false;
+    };
+  }, []);
 
   // ── Input handling ────────────────────────────────────────────────────────────
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -142,7 +622,10 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
   }, [handleKeyDown, handleKeyUp]);
 
   useEffect(() => {
-    startBossMusic(bossDef.id);
+    startBossMusic(
+      bossDef.id,
+      0
+    );
     return () => { stopBossMusic(); };
   }, [bossDef.id]);
 
@@ -157,35 +640,140 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       const frame = frameRef.current;
       if (swordSwingRef.current > 0) swordSwingRef.current--;
 
-      if (bossDef.arena === "ocean") {
-        // ── SWIMMING MODE ──────────────────────────────────────────────────────
-        if (k.left)       { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
-        else if (k.right) { p.vel.x =  PLAYER_SPEED; p.facing =  1; }
+      const upgradedPlayerSpeed =
+        PLAYER_SPEED *
+        playerUpgrades.moveSpeedMultiplier *
+        cheatSettings.speedMultiplier;
+
+      const upgradedJump =
+        PLAYER_JUMP *
+        playerUpgrades.jumpMultiplier;
+
+      if (
+        bossDef.arena === "ocean" ||
+        bossDef.id === "cateus" ||
+        bossDef.id === "arceus" ||
+        (bossDef.arena as string) === "cateus_sky" ||
+        (bossDef.arena as string) === "arceus_heaven" ||
+        cheatSettings.flying
+      ) {
+        // ── SWIMMING / CHEAT FLYING MODE ───────────────────────────────────────
+        if (k.left)       { p.vel.x = -upgradedPlayerSpeed; p.facing = -1; }
+        else if (k.right) { p.vel.x =  upgradedPlayerSpeed; p.facing =  1; }
         else p.vel.x *= 0.82;
-        if (k.up)         p.vel.y = -PLAYER_SPEED;
-        else if (k.down)  p.vel.y =  PLAYER_SPEED;
+        if (
+          k.up ||
+          (
+            (
+              cheatSettings.flying ||
+              bossDef.id === "cateus" ||
+              bossDef.id === "arceus"
+            ) &&
+            k.jump
+          )
+        ) {
+          p.vel.y =
+            -upgradedPlayerSpeed;
+        }
+        else if (k.down)  p.vel.y =  upgradedPlayerSpeed;
         else p.vel.y *= 0.88;
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
         p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
         p.pos.y = Math.max(0, Math.min(CANVAS_H - p.h - 30, p.pos.y));
         p.onGround = false;
-      } else {
+      } 
+      
+      else {
         // ── NORMAL LAND MOVEMENT ───────────────────────────────────────────────
-        if (k.left)       { p.vel.x = -PLAYER_SPEED; p.facing = -1; }
-        else if (k.right) { p.vel.x =  PLAYER_SPEED; p.facing =  1; }
+        if (k.left)       { p.vel.x = -upgradedPlayerSpeed; p.facing = -1; }
+        else if (k.right) { p.vel.x =  upgradedPlayerSpeed; p.facing =  1; }
         else p.vel.x *= 0.75;
+        
         if ((k.left || k.right) && p.onGround) playStep(p.onGround);
-        if (k.up && p.onGround) { p.vel.y = PLAYER_JUMP; p.onGround = false; }
+        
+        if (k.up && p.onGround) { p.vel.y = upgradedJump; p.onGround = false; }
         p.vel.y += GRAVITY;
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
         p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
         p.onGround = false;
-        if (p.pos.y + p.h >= FLOOR_Y) { p.pos.y = FLOOR_Y - p.h; p.vel.y = 0; p.onGround = true; }
-        for (const plat of PLATFORMS) {
-          if (p.pos.x + p.w > plat.x && p.pos.x < plat.x + plat.w &&
-              p.vel.y >= 0 && p.pos.y + p.h >= plat.y && p.pos.y + p.h <= plat.y + plat.h + 12) {
-            p.pos.y = plat.y - p.h; p.vel.y = 0; p.onGround = true;
+        
+        if (
+          bossDef.arena !== "void" &&
+          p.pos.y + p.h >= FLOOR_Y
+          ) {
+            p.pos.y = FLOOR_Y - p.h;
+            p.vel.y = 0;
+            p.onGround = true;
+        }
+
+        // Void's middle platform can move.
+        const collisionPlatforms =
+          bossDef.arena === "void"
+            ? [
+                PLATFORMS[0],
+                {
+                  ...PLATFORMS[1],
+                  y:
+                    (bossRef.current.state
+                      .voidMiddlePlatformY as number) ??
+                    PLATFORMS[1].y,
+                },
+                PLATFORMS[2],
+              ]
+            : PLATFORMS;
+
+        // Platform collision
+        for (const plat of collisionPlatforms) {
+          if (
+            p.pos.x + p.w > plat.x &&
+            p.pos.x < plat.x + plat.w &&
+            p.vel.y >= 0 &&
+            p.pos.y + p.h >= plat.y &&
+            p.pos.y + p.h <= plat.y + plat.h + 12
+          ) {
+            p.pos.y = plat.y - p.h;
+            p.vel.y = 0;
+            p.onGround = true;
           }
+        }
+
+        // ── FALLING INTO THE VOID ───────────────────────────────────────────
+        if (
+          bossDef.arena === "void" &&
+          p.pos.y > CANVAS_H
+        ) {
+          // Take 40 damage
+          p.hp = Math.max(0, p.hp - 40);
+
+          // Prevent immediate extra damage
+          p.iframes = 60;
+
+          // Put player back on LEFT platform
+          const leftPlatform = PLATFORMS[0];
+
+          p.pos.x =
+            leftPlatform.x +
+            leftPlatform.w / 2 -
+            p.w / 2;
+
+          p.pos.y =
+            leftPlatform.y -
+            p.h;
+
+          p.vel.x = 0;
+          p.vel.y = 0;
+
+          p.onGround = true;
+
+          floatingTextsRef.current.push({
+            id: nextFtId++,
+            x: p.pos.x + p.w / 2,
+            y: p.pos.y - 10,
+            text: "-40 VOID",
+            color: "#c084fc",
+            life: 70,
+            maxLife: 70,
+          });
         }
       }
 
@@ -193,23 +781,64 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       abilityWasDownRef.current = k.ability;
       if (abilityCooldownRef.current > 0) abilityCooldownRef.current--;
 
-      // Normal weapon attack: both weapons deal 10 damage.
-      if (k.shoot && p.shootCooldown <= 0) {
-        p.shootCooldown = SHOOT_COOLDOWN;
+      // Blizzard Peak shelter: the campfire cave is safe, but weapons are
+      // disabled while the player is inside it.
+      const inBlizzardShelter =
+        bossDef.arena === "blizzard_peak" &&
+        p.pos.x + p.w / 2 <= 215 &&
+        p.pos.y + p.h >= FLOOR_Y - 155;
+
+      // Normal weapon attack. Boss Rush upgrades can improve both
+      // weapons without changing the base damage constant.
+      if (k.shoot && p.shootCooldown <= 0 && !inBlizzardShelter) {
+        p.shootCooldown =
+          cheatSettings.noCooldowns
+            ? 0
+            : Math.max(
+                3,
+                Math.round(
+                  SHOOT_COOLDOWN *
+                  playerUpgrades
+                    .shootCooldownMultiplier
+                )
+              );
+
+        const normalAttackDamage =
+          Math.max(
+            0,
+            Math.round(
+              (
+                (
+                  (
+                    bossDef.id === "cateus" ||
+                    bossDef.id === "arceus"
+                  )
+                    ? 50
+                    : bossDef.id === "calamitas"
+                    ? 10
+                    : PLAYER_BULLET_DAMAGE
+                ) +
+                playerUpgrades
+                  .normalDamageBonus
+              ) *
+              cheatSettings
+                .damageMultiplier
+            )
+          );
         if (weapon === "sword") {
           swordSwingRef.current = 12;
           projectilesRef.current.push({
             id: pid(),
             pos: { x: p.pos.x + p.w / 2 + p.facing * 30, y: p.pos.y + p.h / 2 },
             vel: { x: p.facing, y: 0 },
-            radius: 28, damage: PLAYER_BULLET_DAMAGE, color: "#fef3c7", fromBoss: false, life: 3, type: "slash",
+            radius: 28, damage: normalAttackDamage, color: "#fef3c7", fromBoss: false, life: 3, type: "slash",
           });
         } else {
           projectilesRef.current.push({
             id: pid(),
             pos: { x: p.pos.x + (p.facing === 1 ? p.w : 0), y: p.pos.y + p.h / 2 },
             vel: { x: PLAYER_BULLET_SPEED * p.facing, y: 0 },
-            radius: 6, damage: PLAYER_BULLET_DAMAGE, color: "#a5f3fc", fromBoss: false, life: 120, type: "normal",
+            radius: 6, damage: normalAttackDamage, color: "#a5f3fc", fromBoss: false, life: 120, type: "normal",
           });
         }
         playPlayerShoot();
@@ -217,8 +846,39 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       if (p.shootCooldown > 0) p.shootCooldown--;
 
       // X ability: one activation per key press, with a short cooldown.
-      if (abilityPressed && abilityCooldownRef.current <= 0) {
-        abilityCooldownRef.current = 180;
+      if (abilityPressed && abilityCooldownRef.current <= 0 && !inBlizzardShelter) {
+        abilityCooldownRef.current =
+          cheatSettings.noCooldowns
+            ? 0
+            : Math.max(
+                45,
+                Math.round(
+                  180 *
+                  playerUpgrades
+                    .abilityCooldownMultiplier
+                )
+              );
+
+        const abilityDamage =
+          Math.max(
+            0,
+            Math.round(
+              (
+                (
+                  (
+                    bossDef.id === "cateus" ||
+                    bossDef.id === "arceus"
+                  )
+                    ? 100
+                    : 50
+                ) +
+                playerUpgrades
+                  .abilityDamageBonus
+              ) *
+              cheatSettings
+                .damageMultiplier
+            )
+          );
         if (weapon === "sword") {
           swordSwingRef.current = 18;
           p.vel.x = p.facing * 14;
@@ -227,14 +887,14 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
             id: pid(),
             pos: { x: p.pos.x + p.w / 2 + p.facing * 38, y: p.pos.y + p.h / 2 },
             vel: { x: p.facing * 15, y: 0 },
-            radius: 34, damage: 50, color: "#fbbf24", fromBoss: false, life: 18, type: "great_slash",
+            radius: 34, damage: abilityDamage, color: "#fbbf24", fromBoss: false, life: 18, type: "great_slash",
           });
         } else {
           projectilesRef.current.push({
             id: pid(),
             pos: { x: p.pos.x + (p.facing === 1 ? p.w + 4 : -4), y: p.pos.y + p.h / 2 },
             vel: { x: PLAYER_BULLET_SPEED * 1.35 * p.facing, y: 0 },
-            radius: 17, damage: 50, color: "#f59e0b", fromBoss: false, life: 120, type: "big_orb",
+            radius: 17, damage: abilityDamage, color: "#f59e0b", fromBoss: false, life: 120, type: "big_orb",
           });
           playPlayerShoot();
         }
@@ -242,9 +902,20 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
 
       if (p.iframes > 0) p.iframes--;
 
-      // HP regen: 1 HP per second
-      if (frame % 60 === 0 && p.hp < p.maxHp && p.hp > 0) {
-        p.hp = Math.min(p.maxHp, p.hp + 1);
+      // HP regen: base 1 HP/sec plus Boss Rush Regenerator upgrades.
+      if (
+        frame % 60 === 0 &&
+        p.hp < p.maxHp &&
+        p.hp > 0
+      ) {
+        p.hp =
+          Math.min(
+            p.maxHp,
+            p.hp +
+            1 +
+            playerUpgrades
+              .regenBonus
+          );
       }
 
       if (p.hp < prevPlayerHpRef.current) playPlayerHit();
@@ -267,6 +938,16 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
         }
         if (p.status.duration <= 0) p.status = null;
       }
+
+      if (cheatSettings.godMode) {
+        p.hp = p.maxHp;
+
+        // God Mode should NOT use normal hit i-frames.
+        // drawPlayer() intentionally blinks/hides the player during i-frames,
+        // so keeping i-frames active made the character appear invisible.
+        p.iframes = 0;
+        p.status = null;
+      }
     }
 
     function updateBoss() {
@@ -277,18 +958,218 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
 
       if (boss.hp <= 0) { boss.deathTimer++; return; }
 
+      // ── VOID LEVIATHAN INITIAL POSITION ─────────────────────────────────
+if (
+  boss.def.id === "void_leviathan" &&
+  !boss.state.voidArenaInitialized
+) {
+  boss.state.voidArenaInitialized = true;
+
+  // Spawn high above the platforms
+  boss.pos.x =
+    CANVAS_W / 2 -
+    boss.def.w / 2;
+
+  boss.pos.y = 45;
+
+  boss.vel.x = 0;
+  boss.vel.y = 0;
+
+  // Start 15-second descent timer
+  boss.state.voidDescentTimer = 0;
+
+  // Middle platform starts raised
+  boss.state.voidMiddlePlatformY =
+    PLATFORMS[1].y;
+}
+
       // Phase transitions
-      if (boss.phase + 1 < boss.def.phases.length) {
-        const nextPhase = boss.def.phases[boss.phase + 1];
-        if (boss.hp / boss.maxHp <= nextPhase.hpThreshold) {
+      if (
+        boss.phase + 1 <
+        boss.def.phases.length
+      ) {
+        const nextPhase =
+          boss.def.phases[
+            boss.phase + 1
+          ];
+
+        if (
+          boss.hp /
+            boss.maxHp <=
+          nextPhase.hpThreshold
+        ) {
           boss.phase++;
+
+          // Transform the boss's own theme along with the fight.
+          setBossMusicStage(
+            boss.def.id,
+            boss.phase,
+            false
+          );
+
+          if (
+            boss.def.id ===
+              "void_leviathan" &&
+            boss.phase === 1
+          ) {
+            // Phase 2 begins back at the top of the Void arena.
+            boss.pos.x =
+              CANVAS_W / 2 -
+              boss.def.w / 2;
+
+            boss.pos.y = 45;
+
+            boss.vel.x = 0;
+            boss.vel.y = 0;
+
+            boss.state
+              .voidDescentTimer = 0;
+
+            boss.state
+              .voidMiddlePlatformY =
+              PLATFORMS[1].y;
+          }
+
           boss.currentAttack = null;
           boss.attackTimer = 0;
           boss.actionTimer = 60;
+          boss.vel.x = 0;
+          boss.vel.y = 0;
+
           boss.state.slamming = false;
           boss.state.doingVoidBurst = false;
+
+          // Cateus has four phases. Phase 2 uses the normal transformation
+          // cinematic; Phases 3 and 4 get immediate title cards.
+          if (
+            boss.def.id === "cateus" &&
+            boss.phase === 2
+          ) {
+            overlayRef.current = {
+              text: "PHASE 3",
+              sub:
+                "The god's gaze sharpens. The Cat Beam awakens.",
+              timer: 105,
+            };
+          }
+
+          if (
+            boss.def.id === "cateus" &&
+            boss.phase === 3
+          ) {
+            overlayRef.current = {
+              text: "PHASE 4",
+              sub:
+                "The CAT Event begins.",
+              timer: 120,
+            };
+          }
+
+          if (
+            boss.def.id === "arceus" &&
+            boss.phase === 2
+          ) {
+            overlayRef.current = {
+              text: "PHASE 3",
+              sub:
+                "The Golden Beam descends.",
+              timer: 110,
+            };
+          }
+
+          if (
+            boss.def.id === "arceus" &&
+            boss.phase === 3
+          ) {
+            overlayRef.current = {
+              text: "PHASE 4",
+              sub:
+                "THE GOLDEN EVENT begins.",
+              timer: 125,
+            };
+          }
+
+          // Phase 2 cinematic for all bosses.
+          // Void Leviathan and Calamitas also get a Phase 3 cinematic.
+          const startsPhase2 =
+            boss.phase === 1;
+
+          const startsPhase3 =
+            boss.phase === 2 &&
+            (
+              boss.def.id ===
+                "void_leviathan" ||
+              boss.def.id ===
+                "calamitas"
+            );
+
+          if (
+            startsPhase2 ||
+            startsPhase3
+          ) {
+            boss.state
+              .phaseTransformTimer = 1;
+
+            boss.state
+              .phaseTransformPhase =
+              boss.phase;
+
+            // Clear attacks from the previous phase.
+            projectilesRef.current =
+              projectilesRef.current.filter(
+                p => !p.fromBoss
+              );
+
+            overlayRef.current = null;
+
+            return;
+          }
         }
       }
+
+      // ── BOSS DESPERATION (20% HP) ────────────────────────────────────────
+      const desperationStarted =
+        tryActivateBossDesperation(
+          boss
+        );
+
+      if (desperationStarted) {
+        // The final 20% also pushes the boss's theme into its
+        // fastest / most intense desperation arrangement.
+        setBossMusicStage(
+          boss.def.id,
+          boss.phase,
+          true
+        );
+
+        // Clear old boss bullets so the desperation mechanic starts cleanly.
+        projectilesRef.current =
+          projectilesRef.current.filter(
+            p => !p.fromBoss
+          );
+
+        boss.currentAttack = null;
+        boss.attackTimer = 0;
+        boss.actionTimer = 18;
+        boss.vel.x = 0;
+        boss.vel.y = 0;
+
+        overlayRef.current = {
+          text:
+            desperationStarted.name,
+          sub:
+            desperationStarted.subtitle,
+          timer: 105,
+        };
+      }
+
+      updateBossDesperation(
+        boss,
+        player,
+        projs,
+        frame,
+        pid
+      );
 
       if (boss.iframes > 0) boss.iframes--;
       if (boss.hp < prevBossHpRef.current) playBossHit();
@@ -545,6 +1426,96 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
 
       const currentPhase = boss.def.phases[boss.phase];
 
+      const desperationSpeedMultiplier =
+        boss.state
+          .desperationActive
+          ? 1.18
+          : 1;
+
+      // ── VOID LEVIATHAN DESCENT ──────────────────────────────────────────
+if (boss.def.id === "void_leviathan") {
+  const START_Y = 45;
+
+  // Height where player can comfortably shoot Leviathan
+  const ATTACK_Y =
+    PLATFORMS[0].y -
+    boss.def.h +
+    10;
+
+  // 60 FPS × 15 seconds
+  const DESCENT_TIME = 900;
+
+  boss.state.voidDescentTimer =
+    ((boss.state.voidDescentTimer as number) ?? 0) + 1;
+
+  const timer =
+    boss.state.voidDescentTimer as number;
+
+  if (timer <= DESCENT_TIME) {
+  const progress =
+    timer / DESCENT_TIME;
+
+  const eased =
+    progress * progress *
+    (3 - 2 * progress);
+
+  boss.pos.x =
+    CANVAS_W / 2 -
+    boss.def.w / 2;
+
+  boss.pos.y =
+    START_Y +
+    (ATTACK_Y - START_Y) *
+      eased;
+
+  boss.vel.x = 0;
+  boss.vel.y = 0;
+
+  // Mark Leviathan as descending.
+  // Attacks are still allowed.
+  boss.state.voidDescending = true;
+}
+else {
+  boss.state.voidDescending = false;
+
+  // Lower the middle platform until it matches
+  // the height of the left and right platforms.
+  const targetY = PLATFORMS[0].y; // 350
+
+  let middleY =
+    (boss.state.voidMiddlePlatformY as number) ??
+    PLATFORMS[1].y; // starts at 310
+
+  if (middleY < targetY) {
+    middleY += 0.35;
+
+    if (middleY > targetY) {
+      middleY = targetY;
+    }
+
+    boss.state.voidMiddlePlatformY = middleY;
+  }
+}
+
+  // Once Leviathan has arrived,
+  // lower middle platform to side-platform height.
+  const targetY = PLATFORMS[0].y;
+
+  let middleY =
+    (boss.state.voidMiddlePlatformY as number) ??
+    PLATFORMS[1].y;
+
+  if (middleY < targetY) {
+    middleY = Math.min(
+      targetY,
+      middleY + 0.5
+    );
+
+    boss.state.voidMiddlePlatformY =
+      middleY;
+  }
+}
+
       // ── UKKO: Forest Guardian (stationary) ───────────────────────────────────
       if (boss.def.id === "ukko") {
         if (!boss.state.ukkoInitialized) {
@@ -557,7 +1528,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
         }
         // Bomb spawning every 30s
         boss.state.bombTimer = ((boss.state.bombTimer as number) ?? 0) + 1;
-        if ((boss.state.bombTimer as number) > 0 && (boss.state.bombTimer as number) % 1800 === 0) {
+        if ((boss.state.bombTimer as number) > 0 && (boss.state.bombTimer as number) % 600 === 0) {
           (boss.state.bombs as Array<{x: number; y: number; id: number}>).push({
             x: 80 + Math.random() * (CANVAS_W - 200), y: FLOOR_Y - 30, id: frame,
           });
@@ -598,34 +1569,242 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
         }
       }
 
-      // Gravity (skip for stationary forest bosses)
-      if (boss.def.arena !== "forest") {
-        if (boss.pos.y + boss.def.h < FLOOR_Y && !boss.state.burrowing) {
-          boss.vel.y += GRAVITY * 0.4;
-        } else if (!boss.state.swooping) {
-          boss.pos.y = FLOOR_Y - boss.def.h;
-          boss.vel.y = 0;
-        }
+// ── VOID LEVIATHAN FLIGHT ───────────────────────────────────────────
+if (boss.def.id === "void_leviathan") {
+
+  if (!boss.state.voidDescending) {
+    const dx =
+      (player.pos.x + player.w / 2) -
+      (boss.pos.x + boss.def.w / 2);
+
+    const dy =
+      (player.pos.y + player.h / 2) -
+      (boss.pos.y + boss.def.h / 2);
+
+    if (Math.abs(dx) > 150) {
+      boss.vel.x =
+        Math.sign(dx) *
+        currentPhase.speed *
+        desperationSpeedMultiplier;
+    } else {
+      boss.vel.x *= 0.86;
+    }
+
+    if (Math.abs(dy) > 60) {
+      boss.vel.y =
+        Math.sign(dy) *
+        currentPhase.speed *
+        0.55;
+    } else {
+      boss.vel.y *= 0.88;
+    }
+
+    boss.pos.x += boss.vel.x;
+    boss.pos.y += boss.vel.y;
+
+    boss.pos.x = Math.max(
+      20,
+      Math.min(
+        CANVAS_W - boss.def.w - 20,
+        boss.pos.x
+      )
+    );
+
+    boss.pos.y = Math.max(
+      60,
+      Math.min(
+        PLATFORMS[0].y -
+          boss.def.h +
+          70,
+        boss.pos.y
+      )
+    );
+  }
+}
+
+// ── CATEUS FLIGHT ──────────────────────────────────────────────────
+else if (
+  boss.def.id === "cateus" ||
+  boss.def.id === "arceus"
+) {
+  const signatureAttack =
+    boss.currentAttack?.startsWith(
+      "cateus_"
+    ) ||
+    boss.currentAttack?.startsWith(
+      "arceus_"
+    );
+
+  // Signature attacks control Cateus's position themselves.
+  if (!signatureAttack) {
+    const dx =
+      (
+        player.pos.x +
+        player.w / 2
+      ) -
+      (
+        boss.pos.x +
+        boss.def.w / 2
+      );
+
+    const dy =
+      (
+        player.pos.y +
+        player.h / 2
+      ) -
+      (
+        boss.pos.y +
+        boss.def.h / 2
+      );
+
+    if (Math.abs(dx) > 215) {
+      boss.vel.x =
+        Math.sign(dx) *
+        currentPhase.speed *
+        desperationSpeedMultiplier;
+    }
+    else {
+      boss.vel.x *= 0.88;
+    }
+
+    if (Math.abs(dy) > 80) {
+      boss.vel.y =
+        Math.sign(dy) *
+        currentPhase.speed *
+        desperationSpeedMultiplier *
+        0.72;
+    }
+    else {
+      boss.vel.y *= 0.90;
+    }
+
+    boss.vel.y +=
+      Math.sin(
+        frame * 0.045
+      ) * 0.018;
+
+    boss.pos.x += boss.vel.x;
+    boss.pos.y += boss.vel.y;
+
+    boss.pos.x =
+      Math.max(
+        35,
+        Math.min(
+          CANVAS_W -
+          boss.def.w -
+          35,
+          boss.pos.x
+        )
+      );
+
+    boss.pos.y =
+      Math.max(
+        25,
+        Math.min(
+          CANVAS_H -
+          boss.def.h -
+          55,
+          boss.pos.y
+        )
+      );
+  }
+}
+
+// ── THE HIVE MIND ──────────────────────────────────────────────────
+else if (
+  boss.def.id === "hive_mind"
+) {
+  // Hive Mind never chases the player.
+  // Keep the sprite mathematically centered in the 960x540 arena.
+  boss.vel.x = 0;
+  boss.vel.y = 0;
+
+  boss.pos.x =
+    CANVAS_W / 2 -
+    boss.def.w / 2;
+
+  boss.pos.y =
+    CANVAS_H / 2 -
+    boss.def.h / 2;
+}
+
+// ── EVERY OTHER BOSS ────────────────────────────────────────────────
+else {
+  // Gravity
+  if (boss.def.arena !== "forest") {
+    if (
+      boss.pos.y + boss.def.h < FLOOR_Y &&
+      !boss.state.burrowing
+    ) {
+      boss.vel.y += GRAVITY * 0.4;
+    }
+    else if (!boss.state.swooping) {
+      boss.pos.y =
+        FLOOR_Y - boss.def.h;
+
+      boss.vel.y = 0;
+    }
+  }
+
+  // Chase player
+  if (boss.def.arena !== "forest") {
+    const dx =
+      (player.pos.x + player.w / 2) -
+      (boss.pos.x + boss.def.w / 2);
+
+    const minDist =
+      boss.def.id === "scylla"
+        ? 72
+        : 160;
+
+    if (Math.abs(dx) > minDist) {
+      boss.vel.x =
+        Math.sign(dx) *
+        currentPhase.speed;
+    } else {
+      boss.vel.x *= 0.85;
+    }
+
+    if (boss.def.arena === "ocean") {
+      const dy =
+        (player.pos.y + player.h / 2) -
+        (boss.pos.y + boss.def.h / 2);
+
+      if (Math.abs(dy) > 80) {
+        boss.vel.y =
+          Math.sign(dy) *
+          currentPhase.speed *
+          desperationSpeedMultiplier *
+          0.6;
+      } else {
+        boss.vel.y *= 0.9;
       }
 
-      // Chase player (skip for stationary forest bosses; ocean bosses also track Y)
-      if (boss.def.arena !== "forest") {
-        const dx = (player.pos.x + player.w / 2) - (boss.pos.x + boss.def.w / 2);
-        const minDist = boss.def.id === "scylla" ? 72 : 160;
-        if (Math.abs(dx) > minDist) boss.vel.x = Math.sign(dx) * currentPhase.speed;
-        else boss.vel.x *= 0.85;
-        if (boss.def.arena === "ocean") {
-          // swim toward player's Y too
-          const dy = (player.pos.y + player.h / 2) - (boss.pos.y + boss.def.h / 2);
-          if (Math.abs(dy) > 80) boss.vel.y = Math.sign(dy) * (currentPhase.speed * 0.6);
-          else boss.vel.y *= 0.9;
-          boss.pos.y = Math.max(20, Math.min(CANVAS_H - boss.def.h - 20, boss.pos.y + boss.vel.y));
-        }
-        boss.pos.x += boss.vel.x;
-        boss.pos.y += boss.def.arena !== "ocean" ? boss.vel.y : 0; // ocean Y already applied
-        boss.pos.x = Math.max(0, Math.min(CANVAS_W - boss.def.w, boss.pos.x));
-      }
+      boss.pos.y = Math.max(
+        20,
+        Math.min(
+          CANVAS_H - boss.def.h - 20,
+          boss.pos.y + boss.vel.y
+        )
+      );
+    }
 
+    boss.pos.x += boss.vel.x;
+
+    boss.pos.y +=
+      boss.def.arena !== "ocean"
+        ? boss.vel.y
+        : 0;
+
+    boss.pos.x = Math.max(
+      0,
+      Math.min(
+        CANVAS_W - boss.def.w,
+        boss.pos.x
+      )
+     );
+     }
+     }
       // Attack logic
       if (boss.currentAttack) {
         boss.attackTimer++;
@@ -633,23 +1812,66 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
         if (attack) {
           attack.tick?.(boss, player, projs, frame);
           if (boss.attackTimer >= attack.duration) {
-            boss.currentAttack = null; boss.attackTimer = 0; boss.actionTimer = 40 + Math.random() * 30;
+            boss.currentAttack = null;
+            boss.attackTimer = 0;
+            boss.actionTimer =
+              boss.state
+                .desperationActive
+                ? 22 +
+                  Math.random() * 18
+                : 40 +
+                  Math.random() * 30;
           }
         }
       } else {
         boss.actionTimer--;
         if (boss.actionTimer <= 0) {
           const now = frame;
-          const available = currentPhase.attacks.filter(a => now - a.lastUsed >= a.cooldown);
+          const cooldownMultiplier =
+            boss.def.id !== "hive_mind" && boss.state
+              .desperationActive
+              ? 0.72
+              : 1;
+
+          const available =
+            currentPhase.attacks.filter(
+              a => {
+                if (boss.def.id === "hive_mind") {
+                  const lastSpecial =
+                    a.name === "hiveMinionSummon"
+                      ? boss.state.hiveLastSummonFrame
+                      : a.name === "mouthSuck"
+                        ? boss.state.hiveLastMouthSuckFrame
+                        : undefined;
+                  if (typeof lastSpecial === "number") {
+                    return now - lastSpecial >= a.cooldown;
+                  }
+                }
+                return now - a.lastUsed >= a.cooldown * cooldownMultiplier;
+              }
+            );
           if (available.length > 0) {
-            const chosen = available[Math.floor(Math.random() * available.length)];
+            // Hive Mind uses orbs between specials instead of randomly
+            // spending a turn on a special whose boss-state timer blocks it.
+            const chosen = boss.def.id === "hive_mind"
+              ? available.find(a => a.name === "hiveMinionSummon")
+                ?? available.find(a => a.name === "mouthSuck")
+                ?? available.find(a => a.name === "hiveOrbShot")
+                ?? available[0]
+              : available[Math.floor(Math.random() * available.length)];
             chosen.lastUsed = now;
             boss.currentAttack = chosen.name;
             boss.attackTimer = 0;
             chosen.execute(boss, player, projs, frame);
             playBossShoot(boss.def.id);
           }
-          boss.actionTimer = 40 + Math.random() * 30;
+          boss.actionTimer =
+            boss.state
+              .desperationActive
+              ? 22 +
+                Math.random() * 18
+              : 40 +
+                Math.random() * 30;
         }
       }
     }
@@ -661,13 +1883,28 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
 
       for (let i = projs.length - 1; i >= 0; i--) {
         const p = projs[i];
+
+        // When the player is inside Blizzard Peak's campfire cave, the boss
+        // and its already-fired projectiles pause until the player leaves.
+        const blizzardBossPaused =
+          boss.def.arena === "blizzard_peak" &&
+          !!boss.state.blizzardSheltered &&
+          boss.hp > 0;
+
+        if (blizzardBossPaused && p.fromBoss) continue;
+
         p.pos.x += p.vel.x; p.pos.y += p.vel.y; p.life--;
 
         if (p.life <= 0 || p.pos.x < -50 || p.pos.x > CANVAS_W + 50 || p.pos.y < -100 || p.pos.y > CANVAS_H + 50) {
           projs.splice(i, 1); continue;
         }
 
-        if (!p.fromBoss && boss.hp > 0 && boss.iframes <= 0) {
+        if (
+         !p.fromBoss &&
+         boss.hp > 0 &&
+         boss.iframes <= 0 &&
+         boss.def.id !== "ukko"
+         ) {
           const bx = boss.pos.x + boss.def.w / 2, by = boss.pos.y + boss.def.h / 2;
           if (Math.hypot(p.pos.x - bx, p.pos.y - by) < Math.max(boss.def.w, boss.def.h) / 2 + p.radius) {
             boss.hp = Math.max(0, boss.hp - p.damage); boss.iframes = 8;
@@ -706,11 +1943,72 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
 
       // ── Minion chasing (persistent fromBoss projectiles with minionHp) ────────
       for (const p of projs) {
-        if (p.fromBoss && p.minionHp !== undefined) {
-          const dx = (player.pos.x + player.w / 2) - p.pos.x;
-          p.vel.x = Math.sign(dx) * 2.2;
-          p.pos.y = FLOOR_Y - p.radius; p.vel.y = 0;
-          p.life = Math.max(p.life, 1); // never expire
+        if (
+          p.fromBoss &&
+          p.minionHp !== undefined
+        ) {
+          const dx =
+            (
+              player.pos.x +
+              player.w / 2
+            ) -
+            p.pos.x;
+
+          const dy =
+            (
+              player.pos.y +
+              player.h / 2
+            ) -
+            p.pos.y;
+
+          if (
+            boss.def.id === "cateus" ||
+            boss.def.id === "arceus"
+          ) {
+            // Cateus and Arceus minions fly freely in 2D with the player.
+            const dist =
+              Math.hypot(
+                dx,
+                dy
+              ) || 1;
+
+            const minionSpeed =
+              boss.def.id === "arceus"
+                ? 3.0
+                : 2.7;
+
+            p.vel.x =
+              dx / dist * minionSpeed;
+
+            p.vel.y =
+              dy / dist * minionSpeed;
+          }
+          else {
+            p.vel.x =
+              Math.sign(dx) * 2.2;
+
+            p.pos.y =
+              FLOOR_Y -
+              p.radius;
+
+            p.vel.y = 0;
+          }
+
+          // Most minions use their normal projectile lifetime rules.
+          // ARCEUS minions specifically have life: 360 and are removed
+          // automatically after about 6 seconds.
+          if (
+            !(
+              boss.def.id === "arceus" &&
+              p.color === "#ffd700"
+            )
+          ) {
+            p.life =
+              Math.max(
+                p.life,
+                1
+              );
+          }
         }
       }
 
@@ -723,6 +2021,28 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
           const b = projs[j];
           if (b.fromBoss) continue;
           if (Math.hypot(m.pos.x - b.pos.x, m.pos.y - b.pos.y) < m.radius + b.radius) {
+            const isArceusMinion =
+              boss.def.id === "arceus" &&
+              m.color === "#ffd700";
+
+            if (isArceusMinion) {
+              // ARCEUS's golden minions cannot be killed.
+              // Player shots still collide with them, but deal no damage.
+              floatingTextsRef.current.push({
+                id: nextFtId++,
+                x: m.pos.x,
+                y: m.pos.y - 14,
+                text: "IMMUNE",
+                color: "#fde047",
+                life: 38,
+                maxLife: 38,
+              });
+
+              projs.splice(j, 1);
+              if (j < i) i--;
+              break;
+            }
+
             m.minionHp! -= b.damage;
             floatingTextsRef.current.push({ id: nextFtId++, x: m.pos.x, y: m.pos.y - 14, text: `-${b.damage}`, color: "#fde68a", life: 45, maxLife: 45 });
             projs.splice(j, 1); if (j < i) i--;
@@ -751,16 +2071,356 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       }
     }
 
+    function updateBossEntrance(boss: BossState, entranceFrame: number) {
+      const state = boss.state;
+      const total = BOSS_INTRO_FRAMES - 1;
+      const progress = Math.max(0, Math.min(1, entranceFrame / total));
+      const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+      const easeInOut = (t: number) => t * t * (3 - 2 * t);
+      const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+      if (!state.entranceInitialized) {
+        state.entranceInitialized = true;
+
+        // Hive Mind begins directly in the center instead of snapping there
+        // after the intro animation finishes.
+        if (boss.def.id === "hive_mind") {
+          state.entranceTargetX =
+            CANVAS_W / 2 -
+            boss.def.w / 2;
+
+          state.entranceTargetY =
+            CANVAS_H / 2 -
+            boss.def.h / 2;
+        }
+        else {
+          state.entranceTargetX = boss.pos.x;
+          state.entranceTargetY = boss.pos.y;
+        }
+      }
+
+      const tx = state.entranceTargetX as number;
+      const ty = state.entranceTargetY as number;
+
+      state.entranceProgress = progress;
+      state.entranceAlpha = 1;
+      state.entranceScaleX = 1;
+      state.entranceScaleY = 1;
+      state.entranceRotation = 0;
+      state.entranceHidden = false;
+      state.entranceClipToFloor = false;
+      state.entranceEffect = "generic";
+
+      switch (boss.def.id) {
+        case "sandworm": {
+          state.entranceEffect = "sand_erupt";
+          state.entranceClipToFloor = true;
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.10) / 0.70)));
+          boss.pos.x = tx;
+          boss.pos.y = lerp(ty + boss.def.h * 0.95, ty, q);
+          state.entranceAlpha = Math.min(1, 0.35 + q * 0.85);
+          state.entranceRotation = Math.sin(entranceFrame * 0.22) * (1 - q) * 0.06;
+          break;
+        }
+
+        case "temple_golem": {
+          state.entranceEffect = "stone_assemble";
+          const q = easeInOut(Math.max(0, Math.min(1, (progress - 0.08) / 0.76)));
+          boss.pos.x = tx;
+          boss.pos.y = ty + (1 - q) * 22;
+          state.entranceAlpha = 0.12 + q * 0.88;
+          state.entranceScaleX = 0.25 + q * 0.75;
+          state.entranceScaleY = 0.18 + q * 0.82;
+          state.entranceRotation = Math.sin(entranceFrame * 0.18) * (1 - q) * 0.08;
+          break;
+        }
+
+        case "clawdian": {
+          state.entranceEffect = "clawdian_jump";
+          const balconyX = CANVAS_W * 0.76 - boss.def.w / 2;
+          const balconyY = 190;
+          const startY = balconyY - boss.def.h;
+          state.entranceBalconyY = balconyY;
+
+          if (progress < 0.22) {
+            boss.pos.x = balconyX;
+            boss.pos.y = startY;
+          } else {
+            const q = easeInOut(Math.max(0, Math.min(1, (progress - 0.22) / 0.64)));
+            boss.pos.x = lerp(balconyX, tx, q);
+            boss.pos.y = lerp(startY, ty, q) - Math.sin(q * Math.PI) * 130;
+          }
+          break;
+        }
+
+        case "satan": {
+          state.entranceEffect = "satan_throne";
+          const throneX = CANVAS_W / 2 - boss.def.w / 2;
+          const seatedY = FLOOR_Y - 88 - boss.def.h * 0.72;
+          const standingY = FLOOR_Y - boss.def.h - 48;
+
+          if (progress < 0.18) {
+            boss.pos.x = throneX;
+            boss.pos.y = seatedY;
+            state.entranceScaleY = 0.72;
+          } else if (progress < 0.34) {
+            const q = easeInOut((progress - 0.18) / 0.16);
+            boss.pos.x = throneX;
+            boss.pos.y = lerp(seatedY, standingY, q);
+            state.entranceScaleY = lerp(0.72, 1, q);
+          } else {
+            const q = easeInOut(Math.max(0, Math.min(1, (progress - 0.34) / 0.54)));
+            boss.pos.x = lerp(throneX, tx, q);
+            boss.pos.y = lerp(standingY, ty, q) - Math.sin(q * Math.PI) * 115;
+          }
+          break;
+        }
+
+        case "obliterator": {
+  state.entranceEffect = "obliterator_assemble";
+
+  const q = easeInOut(
+    Math.max(
+      0,
+      Math.min(
+        1,
+        (progress - 0.15) / 0.70
+      )
+    )
+  );
+
+  boss.pos.x = tx;
+  boss.pos.y = ty;
+
+  // Hide the complete boss while its pieces are assembling.
+  state.entranceAlpha =
+    q > 0.92
+      ? (q - 0.92) / 0.08
+      : 0;
+
+  state.entranceScaleX =
+    0.95 + q * 0.05;
+
+  state.entranceScaleY =
+    0.95 + q * 0.05;
+
+  break;
+        }
+
+        case "calamitas": {
+          state.entranceEffect = "calamitas_portal";
+          const portalX = CANVAS_W * 0.72;
+          const portalY = FLOOR_Y - 145;
+          state.entrancePortalX = portalX;
+          state.entrancePortalY = portalY;
+
+          if (progress < 0.28) {
+            boss.pos.x = portalX - boss.def.w / 2;
+            boss.pos.y = portalY - boss.def.h / 2;
+            state.entranceHidden = true;
+            state.entranceAlpha = 0;
+          } else {
+            const q = easeOut(Math.max(0, Math.min(1, (progress - 0.28) / 0.55)));
+            boss.pos.x = lerp(portalX - boss.def.w / 2, tx, q);
+            boss.pos.y = lerp(portalY - boss.def.h / 2, ty, q);
+            state.entranceAlpha = q;
+            state.entranceScaleX = 0.28 + q * 0.72;
+            state.entranceScaleY = 0.28 + q * 0.72;
+          }
+          break;
+        }
+
+        case "ignarath": {
+          state.entranceEffect = "lava_rise";
+          state.entranceClipToFloor = true;
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.12) / 0.68)));
+          boss.pos.x = tx;
+          boss.pos.y = lerp(ty + boss.def.h * 0.85, ty, q);
+          state.entranceAlpha = 0.4 + q * 0.6;
+          break;
+        }
+
+        case "mirefall": {
+          state.entranceEffect = "swamp_rise";
+          state.entranceClipToFloor = true;
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.12) / 0.68)));
+          boss.pos.x = tx;
+          boss.pos.y = lerp(ty + boss.def.h * 0.72, ty, q);
+          state.entranceAlpha = 0.35 + q * 0.65;
+          break;
+        }
+
+        case "frost_titan": {
+          state.entranceEffect = "blizzard_reveal";
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.16) / 0.62)));
+          boss.pos.x = tx;
+          boss.pos.y = ty;
+          state.entranceAlpha = q;
+          state.entranceScaleX = 1.15 - q * 0.15;
+          state.entranceScaleY = 1.15 - q * 0.15;
+          break;
+        }
+
+        case "crystallex": {
+          state.entranceEffect = "crystal_assemble";
+          const q = easeInOut(Math.max(0, Math.min(1, (progress - 0.10) / 0.72)));
+          boss.pos.x = tx;
+          boss.pos.y = ty;
+          state.entranceAlpha = 0.15 + q * 0.85;
+          state.entranceScaleX = 0.30 + q * 0.70;
+          state.entranceScaleY = 0.30 + q * 0.70;
+          break;
+        }
+
+        case "nexus": {
+          state.entranceEffect = "glitch_in";
+          const q = Math.max(0, Math.min(1, (progress - 0.10) / 0.70));
+          boss.pos.x = tx + Math.sin(entranceFrame * 1.7) * (1 - q) * 10;
+          boss.pos.y = ty;
+          state.entranceAlpha = 0.2 + q * 0.8;
+          state.entranceScaleX = 0.65 + q * 0.35;
+          state.entranceScaleY = 1.3 - q * 0.3;
+          break;
+        }
+
+        case "vharos": {
+          state.entranceEffect = "astral_descend";
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.12) / 0.68)));
+          boss.pos.x = tx;
+          boss.pos.y = lerp(-boss.def.h * 0.7, ty, q);
+          state.entranceAlpha = 0.25 + q * 0.75;
+          break;
+        }
+
+        case "zyx": {
+          state.entranceEffect = "swarm_arrival";
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.10) / 0.70)));
+          boss.pos.x = lerp(CANVAS_W + 90, tx, q);
+          boss.pos.y = lerp(70, ty, q) - Math.sin(q * Math.PI) * 45;
+          state.entranceAlpha = 0.35 + q * 0.65;
+          break;
+        }
+
+        case "cerberus": {
+          state.entranceEffect = "hell_charge";
+          const gateX = CANVAS_W / 2 - boss.def.w / 2;
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.22) / 0.62)));
+          boss.pos.x = lerp(gateX, tx, q);
+          boss.pos.y = ty - Math.sin(q * Math.PI * 3) * 9;
+          state.entranceAlpha = progress < 0.18 ? progress / 0.18 : 1;
+          break;
+        }
+
+        case "gorgath": {
+          state.entranceEffect = "sky_drop";
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.14) / 0.68)));
+          boss.pos.x = tx;
+          boss.pos.y = lerp(-boss.def.h - 25, ty, q);
+          state.entranceAlpha = 0.3 + q * 0.7;
+          break;
+        }
+
+        case "scylla": {
+          state.entranceEffect = "lightning_drop";
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.18) / 0.62)));
+          boss.pos.x = tx;
+          boss.pos.y = lerp(-boss.def.h - 15, ty, q);
+          state.entranceAlpha = q;
+          break;
+        }
+
+        case "maledictus": {
+          state.entranceEffect = "spectral_form";
+          const q = easeOut(Math.max(0, Math.min(1, (progress - 0.12) / 0.70)));
+          boss.pos.x = tx;
+          boss.pos.y = ty - (1 - q) * 30;
+          state.entranceAlpha = q;
+          state.entranceScaleX = 0.75 + q * 0.25;
+          state.entranceScaleY = 1.25 - q * 0.25;
+          break;
+        }
+
+        default: {
+          const q = easeOut(Math.max(0, Math.min(1, progress / 0.55)));
+          boss.pos.x = tx;
+          boss.pos.y = ty;
+          state.entranceAlpha = 0.2 + q * 0.8;
+          break;
+        }
+      }
+
+      if (progress >= 0.995) {
+        boss.pos.x = tx;
+        boss.pos.y = ty;
+        state.entranceAlpha = 1;
+        state.entranceScaleX = 1;
+        state.entranceScaleY = 1;
+        state.entranceRotation = 0;
+        state.entranceHidden = false;
+        state.entranceClipToFloor = false;
+      }
+    }
+
     function draw() {
       const player = playerRef.current;
       const boss = bossRef.current;
       const frame = frameRef.current;
 
-      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-      if (boss.def.arena === "forest") drawForestBackground(ctx, frame);
-      else if (boss.def.arena === "ocean") drawOceanBackground(ctx, frame);
-      else if (boss.def.arena === "sky") drawSkyPalaceBackground(ctx, frame);
-      else drawBackground(ctx, boss.def.bgGradient, frame);
+     if (
+       boss.def.id === "arceus" ||
+       (boss.def.arena as string) === "arceus_heaven"
+     ) {
+       drawArceusArenaBackground(
+         ctx,
+         frame,
+         boss.phase
+       );
+     }
+     else if (
+       boss.def.id === "cateus" ||
+       (boss.def.arena as string) === "cateus_sky"
+     ) {
+       drawCateusArenaBackground(
+         ctx,
+         frame,
+         boss.phase
+       );
+     }
+     else if (boss.def.arena === "forest") drawForestBackground(ctx, frame);
+     else if (boss.def.arena === "desert") drawDesertBackground(ctx, frame);
+     else if (boss.def.arena === "swamp") drawSwampBackground(ctx, frame);
+     else if (boss.def.arena === "witch_tower_top") drawWitchTowerTopBackground(ctx, frame);
+     else if (boss.def.arena === "ocean") drawOceanBackground(ctx, frame);
+     else if (boss.def.arena === "hive") drawHiveBackground(ctx, frame);
+     else if (boss.def.arena === "corrupt_server") drawCorruptedServerBackground(ctx, frame);
+     else if (boss.def.arena === "void") drawVoidBackground(ctx, frame);
+     else if (boss.def.arena === "astral_halo") drawAstralHaloBackground(ctx, frame, boss.phase >= 1);
+     else if (boss.def.arena === "obliterator_temple") drawObliteratorTempleBackground(ctx, frame);
+     else if (boss.def.arena === "volcano") drawVolcanoBackground(ctx, frame);
+     else if (boss.def.arena === "hell_gate") drawHellGateBackground(ctx, frame);
+     else if (boss.def.arena === "hell_throne") drawHellThroneBackground(ctx, frame);
+     else if (boss.def.arena === "blizzard_peak") drawBlizzardPeakBackground(ctx,frame,boss.phase >= 1);
+     else if (boss.def.arena === "chaos") drawChaosBackground(ctx, frame, boss.phase >= 1);
+     else if (boss.def.arena === "sky_palace_gate") drawSkyPalaceGateBackground(ctx, frame);
+     else if (boss.def.arena === "sky_palace_interior") drawSkyPalaceInteriorBackground(ctx, frame);
+     else if (boss.def.arena === "sky_palace_top") drawSkyPalaceTopBackground(ctx, frame);
+     else if (boss.def.arena === "maledictus_hall") drawMaledictusHallBackground(ctx, frame);
+     else if (boss.def.arena === "crystal_cavern") drawCrystalCavernBackground(ctx, frame);
+     else drawBackground(ctx, boss.def.bgGradient, frame);
+
+      // Progressive visual damage to the arena as the fight gets worse.
+      drawArenaDestruction(
+        ctx,
+        boss,
+        frame
+      );
+
+      // Desperation aura / screen-edge pulse at <=20% HP.
+      drawBossDesperationEffects(
+        ctx,
+        boss,
+        frame
+      );
 
       // Shadow Golem glowing floor
       if (boss.def.id === "shadow_golem" && boss.state.floorGlowing) {
@@ -768,7 +2428,27 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
         drawGlowingFloor(ctx, Math.max(0, Math.min(1, ft / 60)), frame);
       }
 
-      if (boss.def.arena !== "ocean") drawPlatforms(ctx);
+      if (boss.def.arena === "void") {
+  drawVoidPlatforms(
+    ctx,
+    frame,
+    (boss.state.voidMiddlePlatformY as number) ??
+      PLATFORMS[1].y
+  );
+}
+else if (
+  boss.def.id !== "cateus" &&
+  boss.def.id !== "arceus" &&
+  boss.def.arena !== "ocean"
+) {
+  drawPlatforms(ctx);
+}
+
+ // Hazards draw ON TOP of the arena floor
+ drawArenaHazards(ctx, boss, frame);
+
+      // Draw hazards after the normal platforms/floor so quicksand, poison,
+      // lava warnings, and Blizzard Peak's cave/whiteout stay clearly visible.
 
       // Ukko bombs
       if (boss.def.id === "ukko" && boss.state.bombs) {
@@ -782,44 +2462,254 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
         drawSlamWarning(ctx, boss.pos.x + boss.def.w / 2, Math.min(1, t / 40));
       }
 
-      // Boss
-      if (boss.hp > 0 || boss.deathTimer < 60) {
-        if (boss.deathTimer > 0) {
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, 1 - boss.deathTimer / 60);
-          if (Math.floor(boss.deathTimer / 4) % 2 === 0) ctx.filter = "brightness(3) saturate(0)";
-        }
+      // Boss entrance particles / portals / dust draw behind the boss sprite.
+      if (introTimerRef.current > 0) {
+        drawBossEntranceEffects(ctx, boss, frame);
+      }
+
+     // Boss
+     const bossDeathDuration =
+       getBossDeathDuration(
+         boss.def.id
+       );
+
+     if (
+       boss.hp > 0 ||
+       boss.deathTimer <
+         bossDeathDuration
+     ) {
 
         // Shadow Golem charge glow
-        if (boss.def.id === "shadow_golem" && boss.state.voidBurstPhase === "charge") {
-          const t = boss.state.voidBurstTimer as number ?? 0;
-          const chargeAlpha = Math.min(0.7, t / 180 * 0.7);
-          const pulse = 0.8 + Math.sin(frame * 0.15) * 0.2;
+        if (
+          boss.hp > 0 &&
+          boss.def.id === "shadow_golem" &&
+          boss.state.voidBurstPhase === "charge"
+        ) {
+          const t =
+            boss.state.voidBurstTimer as number ?? 0;
+
+          const chargeAlpha =
+            Math.min(
+              0.7,
+              t / 180 * 0.7
+            );
+
+          const pulse =
+            0.8 +
+            Math.sin(frame * 0.15) *
+              0.2;
+
           ctx.save();
-          ctx.globalAlpha = chargeAlpha * pulse;
+          ctx.globalAlpha =
+            chargeAlpha * pulse;
           ctx.fillStyle = "#a78bfa";
           ctx.shadowColor = "#a78bfa";
           ctx.shadowBlur = 40;
+
           ctx.beginPath();
-          ctx.arc(boss.pos.x + boss.def.w / 2, boss.pos.y + boss.def.h / 2, 55 + pulse * 15, 0, Math.PI * 2);
+          ctx.arc(
+            boss.pos.x +
+              boss.def.w / 2,
+            boss.pos.y +
+              boss.def.h / 2,
+            55 + pulse * 15,
+            0,
+            Math.PI * 2
+          );
           ctx.fill();
+
           ctx.restore();
         }
 
-        const isPartialBurrow = boss.state.burrowing && (boss.state.burrowTimer as number ?? 0) < 90;
-        if (isPartialBurrow) {
-          const pct = Math.min(1, (boss.state.burrowTimer as number) / 45);
+        const drawBossSprite = () => {
+          if (
+            boss.state.entranceHidden
+          ) {
+            return;
+          }
+
           ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, 0, CANVAS_W, FLOOR_Y - boss.def.h * (1 - pct) + boss.def.h);
-          ctx.clip();
-          boss.def.drawBoss(ctx, boss, frame);
-          ctx.restore();
-        } else if (!boss.state.burrowing || (boss.state.burrowTimer as number ?? 0) > 90) {
-          boss.def.drawBoss(ctx, boss, frame);
-        }
 
-        if (boss.deathTimer > 0) ctx.restore();
+          if (
+            introTimerRef.current > 0
+          ) {
+            const alpha =
+              (boss.state
+                .entranceAlpha as number) ??
+              1;
+
+            const scaleX =
+              (boss.state
+                .entranceScaleX as number) ??
+              1;
+
+            const scaleY =
+              (boss.state
+                .entranceScaleY as number) ??
+              1;
+
+            const rotation =
+              (boss.state
+                .entranceRotation as number) ??
+              0;
+
+            const centerX =
+              boss.pos.x +
+              boss.def.w / 2;
+
+            const centerY =
+              boss.pos.y +
+              boss.def.h / 2;
+
+            ctx.globalAlpha *= alpha;
+
+            if (
+              boss.state
+                .entranceClipToFloor
+            ) {
+              ctx.beginPath();
+              ctx.rect(
+                0,
+                0,
+                CANVAS_W,
+                FLOOR_Y + 4
+              );
+              ctx.clip();
+            }
+
+            ctx.translate(
+              centerX,
+              centerY
+            );
+
+            ctx.rotate(
+              rotation
+            );
+
+            ctx.scale(
+              scaleX,
+              scaleY
+            );
+
+            ctx.translate(
+              -centerX,
+              -centerY
+            );
+          }
+
+          boss.def.drawBoss(
+            ctx,
+            boss,
+            frame
+          );
+
+          ctx.restore();
+        };
+
+        if (
+          boss.deathTimer > 0
+        ) {
+          drawBossDeathSequence(
+            ctx,
+            boss,
+            frame,
+            drawBossSprite
+          );
+        }
+        else if (
+          (
+            boss.state
+              .phaseTransformTimer as number ??
+            0
+          ) > 0
+        ) {
+          const transformationPhase =
+            (
+              boss.state
+                .phaseTransformPhase as number ??
+              1
+            );
+
+          if (
+            transformationPhase === 2
+          ) {
+            drawBossPhase3Transformation(
+              ctx,
+              boss,
+              frame,
+              drawBossSprite
+            );
+          }
+          else {
+            drawBossPhase2Transformation(
+              ctx,
+              boss,
+              frame,
+              drawBossSprite
+            );
+          }
+        }
+        else {
+          const isPartialBurrow =
+            boss.state.burrowing &&
+            (
+              boss.state
+                .burrowTimer as number ??
+              0
+            ) < 90;
+
+          if (isPartialBurrow) {
+            const pct =
+              Math.min(
+                1,
+                (
+                  boss.state
+                    .burrowTimer as number
+                ) / 45
+              );
+
+            ctx.save();
+
+            ctx.beginPath();
+
+            ctx.rect(
+              0,
+              0,
+              CANVAS_W,
+              FLOOR_Y -
+                boss.def.h *
+                  (1 - pct) +
+                boss.def.h
+            );
+
+            ctx.clip();
+
+            drawBossSprite();
+
+            ctx.restore();
+          }
+          else if (
+            !boss.state.burrowing ||
+            (
+              boss.state
+                .burrowTimer as number ??
+              0
+            ) > 90
+          ) {
+            drawBossSprite();
+          }
+        }
+      }
+
+      // Boss-specific remains / scars left after the death cinematic.
+      if (
+        boss.deathTimer > 0
+      ) {
+        drawBossVictoryAftermath(
+          ctx,
+          boss,
+          frame
+        );
       }
 
       // Shockwave ring
@@ -830,7 +2720,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
       // Player
-      drawPlayer(ctx, player, frame, weapon, swordSwingRef.current);
+      drawPlayer(ctx, player, frame, weapon, skin, swordSwingRef.current );
 
       // HUD
       drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
@@ -872,22 +2762,8 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       ctx.textAlign = "left";
       ctx.restore();
 
-      // Controls hint
-      if (frame < 300) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (300 - frame) / 60);
-        ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(CANVAS_W / 2 - 170, CANVAS_H - 44, 340, 32);
-        ctx.fillStyle = "#cbd5e1";
-        ctx.font = "12px monospace";
-        ctx.textAlign = "center";
-        const hint = boss.def.arena === "ocean"
-          ? `A/D: Swim  |  W/Space: Up  |  S/Down: Down  |  Z: ${weapon === "sword" ? "Slash" : "Fire"}  |  X: Ability  |  Tab: Pause`
-          : `WASD/Arrows: Move  |  W/Space: Jump  |  Z: ${weapon === "sword" ? "Slash" : "Fire"}  |  X: Ability  |  Tab: Pause`;
-        ctx.fillText(hint, CANVAS_W / 2, CANVAS_H - 24);
-        ctx.textAlign = "left";
-        ctx.restore();
-      }
+     
+    
     }
 
     function gameLoop() {
@@ -898,27 +2774,668 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
       }
 
       const frame = frameRef.current;
-      const player = playerRef.current;
-      const boss = bossRef.current;
+const player = playerRef.current;
+const boss = bossRef.current;
 
-      updatePlayer();
-      updateBoss();
-      updateProjectiles();
-      draw();
+// ── Boss intro ───────────────────────────────────────────────────
+if (introTimerRef.current > 0) {
+  // Don't let old held keys activate immediately after the intro.
+  keysRef.current.left = false;
+  keysRef.current.right = false;
+  keysRef.current.up = false;
+  keysRef.current.down = false;
+  keysRef.current.jump = false;
+  keysRef.current.shoot = false;
+  keysRef.current.ability = false;
 
-      if (boss.hp <= 0 && boss.deathTimer === 0) {
+  const entranceFrame = BOSS_INTRO_FRAMES - introTimerRef.current;
+  updateBossEntrance(boss, entranceFrame);
+  draw();
+
+  introTimerRef.current--;
+  frameRef.current++;
+
+  animRef.current = requestAnimationFrame(gameLoop);
+  return;
+}
+
+if (introTimerRef.current > 0) {
+  keysRef.current.left = false;
+  keysRef.current.right = false;
+  keysRef.current.up = false;
+  keysRef.current.down = false;
+  keysRef.current.jump = false;
+  keysRef.current.shoot = false;
+  keysRef.current.ability = false;
+
+  // Freeze movement during boss entrance
+  player.vel.x = 0;
+  player.vel.y = 0;
+
+  boss.vel.x = 0;
+  boss.vel.y = 0;
+
+  const entranceFrame =
+    BOSS_INTRO_FRAMES - introTimerRef.current;
+
+  updateBossEntrance(
+    boss,
+    entranceFrame
+  );
+
+  draw();
+
+  introTimerRef.current--;
+  frameRef.current++;
+
+  animRef.current =
+    requestAnimationFrame(gameLoop);
+
+  return;
+}
+
+// ── Phase 2 transformation ───────────────────────────────────────
+const phaseTransformTimer =
+  (
+    boss.state
+      .phaseTransformTimer as number ??
+    0
+  );
+
+if (
+  phaseTransformTimer > 0 &&
+  boss.hp > 0
+) {
+  // Lock all controls while the transformation cinematic plays.
+  keysRef.current.left = false;
+  keysRef.current.right = false;
+  keysRef.current.up = false;
+  keysRef.current.down = false;
+  keysRef.current.jump = false;
+  keysRef.current.shoot = false;
+  keysRef.current.ability = false;
+
+  player.vel.x = 0;
+  player.vel.y = 0;
+
+  boss.vel.x = 0;
+  boss.vel.y = 0;
+
+  const transformationPhase =
+    (
+      boss.state
+        .phaseTransformPhase as number ??
+      1
+    );
+
+  const isPhase3Transformation =
+    transformationPhase === 2;
+
+  const transformDuration =
+    isPhase3Transformation
+      ? getBossPhase3Duration(
+          boss.def.id
+        )
+      : getBossPhase2Duration(
+          boss.def.id
+        );
+
+  draw();
+
+  if (
+    phaseTransformTimer >=
+    transformDuration
+  ) {
+    boss.state
+      .phaseTransformTimer = 0;
+
+    boss.state
+      .phaseTransformPhase = undefined;
+
+    // A short recovery window prevents an attack from firing on the
+    // exact frame the cinematic ends.
+    boss.actionTimer =
+      Math.max(
+        boss.actionTimer,
+        45
+      );
+
+    player.iframes =
+      Math.max(
+        player.iframes,
+        30
+      );
+
+    boss.iframes =
+      Math.max(
+        boss.iframes,
+        18
+      );
+
+    overlayRef.current = {
+      text:
+        isPhase3Transformation
+          ? "PHASE 3"
+          : "PHASE 2",
+
+      sub:
+        isPhase3Transformation
+          ? getBossPhase3Subtitle(
+              boss.def.id
+            )
+          : getBossPhase2Subtitle(
+              boss.def.id
+            ),
+
+      timer:
+        isPhase3Transformation
+          ? 105
+          : 75
+    };
+  }
+  else {
+    boss.state
+      .phaseTransformTimer =
+      phaseTransformTimer + 1;
+  }
+
+  frameRef.current++;
+
+  animRef.current =
+    requestAnimationFrame(
+      gameLoop
+    );
+
+  return;
+}
+
+// ── Normal fight ─────────────────────────────────────────────────
+const hazardFrame = hazardFrameRef.current++;
+updatePlayer();
+const p = player;
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ARENA HAZARDS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DESERT — QUICKSAND
+//
+// 0–10 sec  = normal
+// 10–15 sec = quicksand
+// then repeat
+// ─────────────────────────────────────────────────────────────────────────────
+if (boss.def.arena === "desert") {
+  const hazardTime = hazardFrame % 900; // starts when the fight actually begins
+
+  const quicksandWarning =
+    hazardTime >= 480 && hazardTime < 600;
+
+  const quicksandActive =
+    hazardTime >= 600;
+
+  boss.state.quicksandWarning = quicksandWarning;
+  boss.state.quicksandActive = quicksandActive;
+
+  const touchingFloor =
+    p.pos.y + p.h >= FLOOR_Y - 6;
+
+  if (quicksandActive && touchingFloor) {
+    // Slow the player while stuck in sand
+    p.vel.x *= 0.90;
+
+    const exposure =
+      ((boss.state.quicksandExposure as number) ?? 0) + 1;
+
+    boss.state.quicksandExposure = exposure;
+
+    // Stay in quicksand for 2 seconds → 35 damage
+    if (
+      exposure >= 120 &&
+      !boss.state.quicksandDamageTaken
+    ) {
+      p.hp = Math.max(0, p.hp - 35);
+      p.iframes = Math.max(p.iframes, 45);
+
+      floatingTextsRef.current.push({
+        id: nextFtId++,
+        x: p.pos.x + p.w / 2,
+        y: p.pos.y - 10,
+        text: "-35 QUICKSAND",
+        color: "#fbbf24",
+        life: 70,
+        maxLife: 70,
+      });
+
+      boss.state.quicksandDamageTaken = true;
+    }
+  } else {
+    boss.state.quicksandExposure = 0;
+  }
+
+  // Reset damage allowance for the next quicksand cycle
+  if (!quicksandActive) {
+    boss.state.quicksandDamageTaken = false;
+  }
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VOLCANO — LAVA ERUPTIONS
+//
+// 0–8 sec   = safe
+// 8–10 sec  = warning
+// 10–11 sec = eruption
+// ─────────────────────────────────────────────────────────────────────────────
+if (boss.def.arena === "volcano") {
+  const hazardTime = hazardFrame % 660;
+
+  const eruptionWarning =
+    hazardTime >= 480 && hazardTime < 600;
+
+  const eruptionActive =
+    hazardTime >= 600;
+
+  boss.state.volcanoWarning = eruptionWarning;
+  boss.state.volcanoErupting = eruptionActive;
+
+  const cycle = Math.floor(hazardFrame / 660);
+
+  // Change eruption positions every cycle
+  const eruptionPatterns = [
+    [180, 650],
+    [330, 800],
+    [150, 480, 820],
+    [280, 690],
+  ];
+
+  const eruptionPoints =
+    eruptionPatterns[cycle % eruptionPatterns.length];
+
+  boss.state.volcanoEruptionPoints = eruptionPoints;
+
+  const playerCenterX =
+    p.pos.x + p.w / 2;
+
+  const touchingFloor =
+    p.pos.y + p.h >= FLOOR_Y - 8;
+
+  if (eruptionActive && touchingFloor) {
+    const hitByEruption = eruptionPoints.some(
+      x => Math.abs(playerCenterX - x) < 48
+    );
+
+    if (
+      hitByEruption &&
+      !boss.state.volcanoHazardHit
+    ) {
+      p.hp = Math.max(0, p.hp - 25);
+      p.iframes = Math.max(p.iframes, 50);
+
+      floatingTextsRef.current.push({
+        id: nextFtId++,
+        x: p.pos.x + p.w / 2,
+        y: p.pos.y - 10,
+        text: "-25 LAVA",
+        color: "#fb923c",
+        life: 70,
+        maxLife: 70,
+      });
+
+      boss.state.volcanoHazardHit = true;
+    }
+  }
+
+  if (!eruptionActive) {
+    boss.state.volcanoHazardHit = false;
+  }
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SWAMP — POISON WATER
+//
+// Standing in the swamp water for 1.5 sec causes poison damage.
+// Platforms remain safe.
+// ─────────────────────────────────────────────────────────────────────────────
+if (boss.def.arena === "swamp") {
+  const touchingPoisonWater =
+    p.pos.y + p.h >= FLOOR_Y - 6;
+
+  if (touchingPoisonWater) {
+    // Water slows movement slightly
+    p.vel.x *= 0.96;
+
+    const exposure =
+      ((boss.state.poisonWaterExposure as number) ?? 0) + 1;
+
+    boss.state.poisonWaterExposure = exposure;
+
+    // Every 1.5 seconds in the water
+    if (exposure >= 90) {
+      p.hp = Math.max(0, p.hp - 8);
+      p.iframes = Math.max(p.iframes, 20);
+
+      floatingTextsRef.current.push({
+        id: nextFtId++,
+        x: p.pos.x + p.w / 2,
+        y: p.pos.y - 10,
+        text: "-8 POISON",
+        color: "#a3e635",
+        life: 60,
+        maxLife: 60,
+      });
+
+      // Reset so it can damage again if they stay in it
+      boss.state.poisonWaterExposure = 0;
+    }
+  } else {
+    boss.state.poisonWaterExposure = 0;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WITCH TOWER — PLAGUE GAS ZONES
+//
+// Every 7 seconds:
+//   1 second warning
+//   5 seconds active gas
+//
+// Standing in active gas = 10 damage per second.
+// Move out of the gas to stop taking damage.
+// ─────────────────────────────────────────────────────────────────────────────
+if (boss.def.arena === "witch_tower_top") {
+  type PlagueGasZone = {
+    x: number;
+    radius: number;
+    timer: number;
+  };
+
+  boss.state.plagueGasSpawnTimer =
+    ((boss.state.plagueGasSpawnTimer as number) ?? 0) + 1;
+
+  const gasZones =
+    (boss.state.plagueGasZones as PlagueGasZone[]) ?? [];
+
+  boss.state.plagueGasZones = gasZones;
+
+  // Spawn a new set every 7 seconds
+  if ((boss.state.plagueGasSpawnTimer as number) >= 420) {
+    boss.state.plagueGasSpawnTimer = 0;
+
+    const playerCenterX =
+      p.pos.x + p.w / 2;
+
+    // One zone targets where the player currently is
+    const targetX = Math.max(
+      90,
+      Math.min(CANVAS_W - 90, playerCenterX)
+    );
+
+    // Second zone appears somewhere else
+    let randomX =
+      100 + Math.random() * (CANVAS_W - 200);
+
+    // Try not to overlap the targeted zone too much
+    if (Math.abs(randomX - targetX) < 180) {
+      randomX =
+        targetX < CANVAS_W / 2
+          ? CANVAS_W - 160
+          : 160;
+    }
+
+    gasZones.push({
+      x: targetX,
+      radius: 82,
+      timer: 0,
+    });
+
+    gasZones.push({
+      x: randomX,
+      radius: 70,
+      timer: 0,
+    });
+  }
+
+  // Update existing gas zones
+  for (let i = gasZones.length - 1; i >= 0; i--) {
+    const zone = gasZones[i];
+
+    zone.timer++;
+
+    // 60 frame warning + 300 frame gas = 6 seconds total
+    if (zone.timer > 360) {
+      gasZones.splice(i, 1);
+    }
+  }
+
+  const playerCenterX =
+    p.pos.x + p.w / 2;
+
+  // Gas becomes dangerous after its 1-second warning
+  const playerInsideGas = gasZones.some(zone => {
+    const gasActive =
+      zone.timer >= 60 &&
+      zone.timer <= 360;
+
+    const insideHorizontally =
+      Math.abs(playerCenterX - zone.x) <
+      zone.radius;
+
+    // Gas rises above the ground, so normal jumps
+    // won't completely avoid it.
+    const playerLowEnough =
+      p.pos.y + p.h >
+      FLOOR_Y - 125;
+
+    return (
+      gasActive &&
+      insideHorizontally &&
+      playerLowEnough
+    );
+  });
+
+  if (playerInsideGas) {
+    boss.state.plagueGasExposure =
+      ((boss.state.plagueGasExposure as number) ?? 0) + 1;
+
+    // 10 damage every full second spent inside gas
+    if ((boss.state.plagueGasExposure as number) >= 60) {
+      p.hp = Math.max(0, p.hp - 10);
+
+      boss.state.plagueGasExposure = 0;
+
+      floatingTextsRef.current.push({
+        id: nextFtId++,
+        x: p.pos.x + p.w / 2,
+        y: p.pos.y - 10,
+        text: "-10 PLAGUE",
+        color: "#a3e635",
+        life: 60,
+        maxLife: 60,
+      });
+
+      playPlayerHit();
+    }
+  } else {
+    // Moving out of the cloud resets exposure
+    boss.state.plagueGasExposure = 0;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BLIZZARD PEAK — WHITEOUT SURGE + CAMPFIRE SHELTER
+//
+// 0–8 sec   = normal blizzard
+// 8–10 sec  = warning
+// 10–15 sec = deadly whiteout
+// then repeat
+//
+// The cave is on the far-left side of the arena. While the player is inside,
+// the boss and its projectiles pause and the player's attacks are disabled.
+// The hazard timer keeps running, so the player can wait out the whiteout.
+// ─────────────────────────────────────────────────────────────────────────────
+if (boss.def.arena === "blizzard_peak") {
+  const hazardTime = hazardFrame % 900;
+
+  const blizzardWarning =
+    hazardTime >= 480 && hazardTime < 600;
+
+  const blizzardActive =
+    hazardTime >= 600;
+
+  const playerCenterX = p.pos.x + p.w / 2;
+  const playerFeetY = p.pos.y + p.h;
+
+  // Cave opening occupies the far-left section of the mountain.
+  const inCave =
+    playerCenterX <= 215 &&
+    playerFeetY >= FLOOR_Y - 155;
+
+  boss.state.blizzardWarning = blizzardWarning;
+  boss.state.blizzardActive = blizzardActive;
+  boss.state.blizzardSheltered = inCave;
+
+  // Whiteout damage: exactly 10 HP once per second while exposed.
+  if (
+    blizzardActive &&
+    !inCave &&
+    hazardFrame % 60 === 0
+  ) {
+    p.hp = Math.max(0, p.hp - 10);
+
+    floatingTextsRef.current.push({
+      id: nextFtId++,
+      x: p.pos.x + p.w / 2,
+      y: p.pos.y - 10,
+      text: "-10 BLIZZARD",
+      color: "#e0f2fe",
+      life: 65,
+      maxLife: 65,
+    });
+  }
+}
+
+const bossPausedByBlizzardShelter =
+  boss.def.arena === "blizzard_peak" &&
+  !!boss.state.blizzardSheltered &&
+  boss.hp > 0;
+
+if (!bossPausedByBlizzardShelter) {
+  updateBoss();
+}
+
+updateProjectiles();
+
+if (cheatSettings.godMode) {
+  player.hp =
+    player.maxHp;
+
+  // Clear hit i-frames before drawing so God Mode never triggers
+  // the normal damage-flash invisibility effect.
+  player.iframes = 0;
+
+  player.status = null;
+}
+
+draw();
+
+      if (
+        boss.hp <= 0 &&
+        boss.deathTimer === 0
+      ) {
         boss.deathTimer = 1;
-        overlayRef.current = { text: "BOSS DEFEATED!", sub: "Incredible victory!", timer: 120 };
+
+        // Freeze the boss and stop any unfinished attack.
+        boss.currentAttack = null;
+        boss.attackTimer = 0;
+        boss.vel.x = 0;
+        boss.vel.y = 0;
+
+        // Remove leftover enemy projectiles so the player cannot die
+        // during a death cinematic.
+        projectilesRef.current =
+          projectilesRef.current.filter(
+            p => !p.fromBoss
+          );
+
+        // Give the player temporary protection from arena hazards while
+        // the death animation is playing.
+        player.iframes =
+          Math.max(
+            player.iframes,
+            getBossDeathDuration(
+              boss.def.id
+            ) + 30
+          );
+
+        overlayRef.current = null;
+
         stopBossMusic();
+      }
+
+      const deathDuration =
+        getBossDeathDuration(
+          boss.def.id
+        );
+
+      // Show the victory cue near the end of the cinematic instead of
+      // covering the beginning of the death animation.
+      const victoryCueFrame =
+        Math.max(
+          60,
+          deathDuration - 55
+        );
+
+      if (
+        boss.hp <= 0 &&
+        boss.deathTimer >=
+          victoryCueFrame &&
+        !boss.state
+          .deathVictoryCuePlayed
+      ) {
+        boss.state
+          .deathVictoryCuePlayed = true;
+
+        overlayRef.current = {
+          text: "BOSS DEFEATED!",
+          sub:
+            boss.def.id ===
+            "calamitas"
+              ? "The final calamity has fallen."
+              : boss.def.id ===
+                "obliterator"
+              ? "The ancient engine has fallen."
+              : "Victory!",
+          timer: 100
+        };
+
         playVictory();
       }
-      if (boss.deathTimer >= 90 && !doneRef.current) {
+
+      if (
+        boss.hp <= 0 &&
+        boss.deathTimer >=
+          deathDuration &&
+        !doneRef.current
+      ) {
         doneRef.current = true;
-        onHpUpdate?.(player.hp);
-        onVictory();
+
+        onHpUpdate?.(
+          player.hp
+        );
+
+        onVictory(
+          player.hp
+        );
+
         return;
       }
-      if (player.hp <= 0 && !doneRef.current) {
+      if (
+        player.hp <= 0 &&
+        !cheatSettings.godMode &&
+        !doneRef.current
+      ) {
         if (!overlayRef.current) {
           overlayRef.current = { text: "DEFEATED!", sub: "You fell in battle...", timer: 120 };
           stopBossMusic();
@@ -932,7 +3449,19 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
 
     animRef.current = requestAnimationFrame(gameLoop);
     return () => { cancelAnimationFrame(animRef.current); };
-  }, [bossDef, weapon, isBossRush, bossIndex, totalBosses, onVictory, onGameOver, onHpUpdate, playerHp]);
+  }, [
+    bossDef,
+    weapon,
+    isBossRush,
+    bossIndex,
+    totalBosses,
+    onVictory,
+    onGameOver,
+    onHpUpdate,
+    playerHp,
+    playerUpgrades,
+    cheatSettings,
+  ]);
 
   // ── Pause overlay handlers ────────────────────────────────────────────────────
   const handleResume = () => { setPaused(false); setShowSettings(false); };
@@ -946,15 +3475,333 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
 
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        overflow: "hidden",
+        touchAction: "none",
+        userSelect: "none",
+        WebkitUserSelect: "none",
+        WebkitTouchCallout: "none",
+        background: "#000",
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       <canvas
         ref={canvasRef}
         width={CANVAS_W}
         height={CANVAS_H}
         onClick={resumeAudio}
-        style={{ display: "block", width: "100%", height: "100%", imageRendering: "auto" }}
+        onPointerDown={resumeAudio}
+        style={{
+          display: "block",
+          width: "100%",
+          height: "100%",
+          imageRendering: "auto",
+          touchAction: "none",
+        }}
         tabIndex={0}
       />
+
+      {/* ── Mobile controls ─────────────────────────────────────────────────── */}
+      {isTouchDevice &&
+        !paused &&
+        !showRotateHint && (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 20,
+              pointerEvents: "none",
+              fontFamily: "monospace",
+            }}
+          >
+            {/* Pause button */}
+            <button
+              type="button"
+              aria-label="Pause"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                releaseMobileMovement();
+                keysRef.current.shoot = false;
+                keysRef.current.ability = false;
+                setPaused(true);
+              }}
+              style={{
+                position: "absolute",
+                top: "clamp(8px, 1.8vw, 14px)",
+                right: "clamp(8px, 1.8vw, 14px)",
+                width: "clamp(42px, 7vw, 54px)",
+                height: "clamp(42px, 7vw, 54px)",
+                borderRadius: 12,
+                border: "2px solid rgba(255,255,255,0.55)",
+                background: "rgba(8,10,20,0.62)",
+                color: "#fff",
+                fontSize: "clamp(16px, 3vw, 22px)",
+                fontWeight: 900,
+                pointerEvents: "auto",
+                touchAction: "none",
+                backdropFilter: "blur(4px)",
+              }}
+            >
+              Ⅱ
+            </button>
+
+            {/* Analog-style movement pad */}
+            <div
+              aria-label="Movement joystick"
+              role="application"
+              onPointerDown={
+                handleJoystickPointerDown
+              }
+              onPointerMove={
+                handleJoystickPointerMove
+              }
+              onPointerUp={
+                handleJoystickPointerEnd
+              }
+              onPointerCancel={
+                handleJoystickPointerEnd
+              }
+              onLostPointerCapture={
+                handleJoystickPointerEnd
+              }
+              style={{
+                position: "absolute",
+                left: "clamp(14px, 3vw, 34px)",
+                bottom: "clamp(14px, 3vw, 28px)",
+                width: "clamp(104px, 17vw, 136px)",
+                aspectRatio: "1 / 1",
+                borderRadius: "50%",
+                border: "2px solid rgba(255,255,255,0.34)",
+                background:
+                  "radial-gradient(circle, rgba(255,255,255,0.10) 0%, rgba(15,23,42,0.52) 66%, rgba(2,6,23,0.68) 100%)",
+                boxShadow:
+                  "inset 0 0 22px rgba(255,255,255,0.08)",
+                pointerEvents: "auto",
+                touchAction: "none",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: "50%",
+                  width: "42%",
+                  aspectRatio: "1 / 1",
+                  borderRadius: "50%",
+                  background:
+                    "rgba(226,232,240,0.74)",
+                  border:
+                    "2px solid rgba(255,255,255,0.72)",
+                  boxShadow:
+                    "0 3px 14px rgba(0,0,0,0.42)",
+                  transform:
+                    `translate(calc(-50% + ${joystickKnob.x}px), calc(-50% + ${joystickKnob.y}px))`,
+                  pointerEvents: "none",
+                }}
+              />
+
+              <span
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: 5,
+                  transform: "translateX(-50%)",
+                  color: "rgba(255,255,255,0.50)",
+                  fontSize: 13,
+                  pointerEvents: "none",
+                }}
+              >
+                ▲
+              </span>
+
+              <span
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  bottom: 5,
+                  transform: "translateX(-50%)",
+                  color: "rgba(255,255,255,0.50)",
+                  fontSize: 13,
+                  pointerEvents: "none",
+                }}
+              >
+                ▼
+              </span>
+
+              <span
+                style={{
+                  position: "absolute",
+                  left: 7,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "rgba(255,255,255,0.50)",
+                  fontSize: 13,
+                  pointerEvents: "none",
+                }}
+              >
+                ◀
+              </span>
+
+              <span
+                style={{
+                  position: "absolute",
+                  right: 7,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "rgba(255,255,255,0.50)",
+                  fontSize: 13,
+                  pointerEvents: "none",
+                }}
+              >
+                ▶
+              </span>
+            </div>
+
+            {/* Right-side combat controls */}
+            <div
+              style={{
+                position: "absolute",
+                right: "clamp(14px, 3vw, 34px)",
+                bottom: "clamp(14px, 3vw, 28px)",
+                width: "clamp(158px, 27vw, 220px)",
+                height: "clamp(118px, 19vw, 154px)",
+                pointerEvents: "none",
+              }}
+            >
+              <MobileActionButton
+                label="ATTACK"
+                ariaLabel="Attack"
+                size="large"
+                style={{
+                  position: "absolute",
+                  right: 0,
+                  bottom: 0,
+                }}
+                onDown={() =>
+                  setMobileKey(
+                    "shoot",
+                    true
+                  )
+                }
+                onUp={() =>
+                  setMobileKey(
+                    "shoot",
+                    false
+                  )
+                }
+              />
+
+              <MobileActionButton
+                label="X"
+                ariaLabel="Special ability"
+                style={{
+                  position: "absolute",
+                  right: "48%",
+                  bottom: "48%",
+                }}
+                onDown={() =>
+                  setMobileKey(
+                    "ability",
+                    true
+                  )
+                }
+                onUp={() =>
+                  setMobileKey(
+                    "ability",
+                    false
+                  )
+                }
+              />
+
+              <MobileActionButton
+                label={
+                  bossDef.id === "cateus" ||
+                  bossDef.id === "arceus" ||
+                  bossDef.arena === "ocean" ||
+                  cheatSettings.flying
+                    ? "UP"
+                    : "JUMP"
+                }
+                ariaLabel="Jump or move up"
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  bottom: 0,
+                }}
+                onDown={() =>
+                  setMobileKey(
+                    "up",
+                    true
+                  )
+                }
+                onUp={() =>
+                  setMobileKey(
+                    "up",
+                    false
+                  )
+                }
+              />
+            </div>
+          </div>
+        )}
+
+      {/* Portrait phones get a clear landscape prompt instead of tiny controls. */}
+      {isTouchDevice &&
+        showRotateHint && (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 40,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 24,
+              background:
+                "rgba(0,0,0,0.88)",
+              color: "#fff",
+              textAlign: "center",
+              fontFamily: "monospace",
+              pointerEvents: "auto",
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontSize: 42,
+                  marginBottom: 10,
+                }}
+              >
+                ↻
+              </div>
+
+              <div
+                style={{
+                  fontSize: 18,
+                  fontWeight: 900,
+                  letterSpacing: 2,
+                }}
+              >
+                ROTATE TO LANDSCAPE
+              </div>
+
+              <div
+                style={{
+                  marginTop: 8,
+                  color: "#94a3b8",
+                  fontSize: 12,
+                }}
+              >
+                Boss Rush Arena is designed
+                for landscape play on mobile.
+              </div>
+            </div>
+          </div>
+        )}
 
       {paused && (
         <div style={{
@@ -967,8 +3814,11 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
             background: "rgba(10,8,25,0.97)",
             border: "2px solid #6366f1",
             borderRadius: 18,
-            width: 420,
-            padding: "32px 36px 28px",
+            width: "min(420px, calc(100% - 24px))",
+            maxHeight: "calc(100% - 24px)",
+            overflowY: "auto",
+            boxSizing: "border-box",
+            padding: "clamp(18px, 4vw, 32px) clamp(18px, 5vw, 36px) clamp(18px, 4vw, 28px)",
             boxShadow: "0 0 48px rgba(99,102,241,0.35)",
             fontFamily: "monospace",
             color: "#e0e7ff",
@@ -996,7 +3846,7 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
                 </div>
 
                 <div style={{ marginTop: 18, textAlign: "center", color: "#4b5563", fontSize: 11 }}>
-                  Press Tab to resume
+                  {isTouchDevice ? "Tap Resume to continue" : "Press Tab to resume"}
                 </div>
               </>
             ) : (
@@ -1080,6 +3930,82 @@ export default function GameEngine({ bossDef, weapon, isBossRush, bossIndex, tot
         </div>
       )}
     </div>
+  );
+}
+
+// ── Mobile touch button ───────────────────────────────────────────────────────
+function MobileActionButton({
+  label,
+  ariaLabel,
+  onDown,
+  onUp,
+  size = "normal",
+  style,
+}: {
+  label: string;
+  ariaLabel: string;
+  onDown: () => void;
+  onUp: () => void;
+  size?: "normal" | "large";
+  style?: React.CSSProperties;
+}) {
+  const diameter =
+    size === "large"
+      ? "clamp(66px, 11vw, 86px)"
+      : "clamp(52px, 8.5vw, 68px)";
+
+  const release = (
+    e: React.PointerEvent<HTMLButtonElement>
+  ) => {
+    e.preventDefault();
+    onUp();
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(
+          e.pointerId
+        );
+        onDown();
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+      style={{
+        width: diameter,
+        height: diameter,
+        borderRadius: "50%",
+        border:
+          "2px solid rgba(255,255,255,0.62)",
+        background:
+          size === "large"
+            ? "rgba(30,64,175,0.70)"
+            : "rgba(30,41,59,0.70)",
+        color: "#fff",
+        fontFamily: "monospace",
+        fontWeight: 1000,
+        fontSize:
+          size === "large"
+            ? "clamp(11px, 2vw, 15px)"
+            : "clamp(13px, 2.4vw, 18px)",
+        letterSpacing:
+          size === "large"
+            ? 0.5
+            : 1,
+        boxShadow:
+          "0 4px 16px rgba(0,0,0,0.38)",
+        backdropFilter: "blur(4px)",
+        pointerEvents: "auto",
+        touchAction: "none",
+        ...style,
+      }}
+    >
+      {label}
+    </button>
   );
 }
 

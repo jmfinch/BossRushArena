@@ -583,127 +583,127 @@ export const calamitas: BossDefinition = {
     {
       hpThreshold: 1.0,
       color: "#7f1d1d", glowColor: "#ef4444",
-      speed: 2.0,
+      speed: 1.6,
       attacks: [
         // ── RANGED mode attacks (r_ prefix) ────────────────────────────────
         {
           name: "r_necrobloxiconShot",
-          duration: 90, cooldown: 90, lastUsed: -9999,
+          duration: 90, cooldown: 130, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 4; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 5.5 + i * 0.35, 9, "#dc2626", 9, "fire", projs);
+            for (let i = 0; i < 3; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 4.8 + i * 0.25, 6, "#dc2626", 8, "fire", projs);
           },
         },
         {
           name: "r_chaosOrbs",
-          duration: 70, cooldown: 160, lastUsed: -9999,
+          duration: 70, cooldown: 220, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 7, 4.5, 8, "#b91c1c", 8, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 5, 3.8, 6, "#b91c1c", 7, "fire", projs);
           },
         },
         // ── MELEE mode attacks (m_ prefix) ─────────────────────────────────
         {
           name: "m_chaosSlash",
-          duration: 50, cooldown: 85, lastUsed: -9999,
+          duration: 50, cooldown: 150, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 3; i++) {
               const a = (i - 2) * 0.35;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 10, y: Math.sin(a) * 3.5 }, radius: 9, damage: 10, color: "#dc2626", fromBoss: true, life: 120, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 8, y: Math.sin(a) * 3 }, radius: 8, damage: 7, color: "#dc2626", fromBoss: true, life: 100, type: "fire" });
             }
           },
         },
         {
           name: "m_blinkStrike",
-          duration: 80, cooldown: 150, lastUsed: -9999,
+          duration: 80, cooldown: 220, lastUsed: -9999,
           execute(boss, player, projs) {
             // Teleport close to player, then burst
             boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
             boss.pos.y = Math.max(40, player.pos.y - 40);
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 6, 7, 10, "#ef4444", 9, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 4, 5.5, 7, "#ef4444", 8, "fire", projs);
           },
         },
       ],
     },
     {
-      hpThreshold: 0.66,
+      hpThreshold: 0.58,
       color: "#991b1b", glowColor: "#fca5a5",
-      speed: 2.7,
+      speed: 2.1,
       attacks: [
         {
           name: "r_deathRain",
-          duration: 80, cooldown: 90, lastUsed: -9999,
+          duration: 80, cooldown: 135, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 8; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 6 + Math.random() * 1.5, 9, "#dc2626", 8, "fire", projs);
+            for (let i = 0; i < 5; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 5.2 + Math.random() * 0.8, 7, "#dc2626", 7, "fire", projs);
           },
         },
         {
           name: "r_orbStorm",
-          duration: 70, cooldown: 130, lastUsed: -9999,
+          duration: 70, cooldown: 200, lastUsed: -9999,
           execute(boss, _p, projs) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 10, 6, 9, "#b91c1c", 9, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 7, 4.8, 7, "#b91c1c", 8, "fire", projs);
           },
         },
         {
           name: "m_voidCleave",
-          duration: 60, cooldown: 105, lastUsed: -9999,
+          duration: 60, cooldown: 155, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
-            for (let i = 0; i < 6; i++) {
+            for (let i = 0; i < 4; i++) {
               const a = (i - 3.5) * 0.28;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 11, y: Math.sin(a) * 4 }, radius: 10, damage: 11, color: "#ef4444", fromBoss: true, life: 130, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 9, y: Math.sin(a) * 3.5 }, radius: 9, damage: 8, color: "#ef4444", fromBoss: true, life: 115, type: "fire" });
             }
           },
         },
         {
           name: "m_chaosSlash",
-          duration: 50, cooldown: 95, lastUsed: -9999,
+          duration: 50, cooldown: 145, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 3; i++) {
               const a = (i - 2.5) * 0.32;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 11, y: Math.sin(a) * 4 }, radius: 9, damage: 10, color: "#dc2626", fromBoss: true, life: 120, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 9, y: Math.sin(a) * 3.5 }, radius: 8, damage: 7, color: "#dc2626", fromBoss: true, life: 110, type: "fire" });
             }
           },
         },
       ],
     },
     {
-      hpThreshold: 0.33,
+      hpThreshold: 0.25,
       color: "#450a0a", glowColor: "#fef2f2",
-      speed: 3.3,
+      speed: 2.5,
       attacks: [
         {
           name: "r_chaosBarrage",
-          duration: 90, cooldown: 80, lastUsed: -9999,
+          duration: 90, cooldown: 125, lastUsed: -9999,
           execute(boss, player, projs) {
-            for (let i = 0; i < 10; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 7 + Math.random() * 2, 10, "#ef4444", 9, "fire", projs);
+            for (let i = 0; i < 6; i++) aim(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, player, 5.8 + Math.random() * 1.2, 7, "#ef4444", 8, "fire", projs);
           },
         },
         {
           name: "r_spiralDoom",
-          duration: 80, cooldown: 120, lastUsed: -9999,
+          duration: 80, cooldown: 180, lastUsed: -9999,
           execute(boss, _p, projs, frame) {
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 12, 7, 9, "#dc2626", 9, "fire", projs, frame * 0.12);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 8, 5.5, 7, "#dc2626", 8, "fire", projs, frame * 0.12);
           },
         },
         {
           name: "m_apocalypseSlash",
-          duration: 70, cooldown: 95, lastUsed: -9999,
+          duration: 70, cooldown: 150, lastUsed: -9999,
           execute(boss, player, projs) {
             const dir = player.pos.x > boss.pos.x ? 1 : -1;
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < 5; i++) {
               const a = (i - 5.5) * 0.28;
-              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 12, y: Math.sin(a) * 5 }, radius: 10, damage: 12, color: "#fca5a5", fromBoss: true, life: 140, type: "fire" });
+              projs.push({ id: pid(), pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 }, vel: { x: Math.cos(a) * dir * 9.5, y: Math.sin(a) * 4 }, radius: 9, damage: 8, color: "#fca5a5", fromBoss: true, life: 120, type: "fire" });
             }
           },
         },
         {
           name: "m_blinkStrike",
-          duration: 80, cooldown: 120, lastUsed: -9999,
+          duration: 80, cooldown: 180, lastUsed: -9999,
           execute(boss, player, projs) {
             boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
             boss.pos.y = Math.max(40, player.pos.y - 40);
-            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 9, 8, 11, "#ef4444", 10, "fire", projs);
+            burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 5, 6, 8, "#ef4444", 9, "fire", projs);
           },
         },
       ],

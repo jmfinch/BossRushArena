@@ -132,12 +132,14 @@ const sandwormDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: num
 
 export const sandworm: BossDefinition = {
   id: "sandworm",
-  name: "The Sandworm",
+  name: "Sandworm",
   subtitle: "Terror of the Deep",
   lore: "A colossal worm that has tunneled through stone for millennia. Its roar shakes the earth.",
+  introText: "The desert trembles beneath your feet...",
   maxHp: 400,
   w: 72, h: 80,
   bgGradient: ["#78350f", "#1c0a00"],
+  arena: "desert",
   phases: [
     {
       hpThreshold: 1.0,
@@ -359,9 +361,10 @@ function fireBreathTick(boss: BossState, player: Player, projectiles: Projectile
 
 export const dragonTyrant: BossDefinition = {
   id: "dragon_tyrant",
-  name: "The Dragon Tyrant",
+  name: "Dragon Tyrant",
   subtitle: "Sovereign of Ash and Flame",
   lore: "A dragon who rules entire kingdoms through fear. Its breath reduces cities to cinder.",
+  introText: "The skies belong to the tyrant now.",
   maxHp: 500,
   w: 80, h: 90,
   bgGradient: ["#3b0a0a", "#0c0402"],
@@ -507,9 +510,10 @@ const shadowGolemDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: 
 
 export const shadowGolem: BossDefinition = {
   id: "shadow_golem",
-  name: "The Shadow Golem",
-  subtitle: "Void Incarnate",
+  name: "Shadow Golem",
+  subtitle: "Darkness Incarnate",
   lore: "Born from the darkness between dimensions. It devours light and warps reality around it.",
+  introText: "Stone moves where no light can reach.",
   maxHp: 450,
   w: 76, h: 84,
   bgGradient: ["#1e1b4b", "#020617"],
@@ -679,12 +683,14 @@ const frostTitanDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: n
 
 export const frostTitan: BossDefinition = {
   id: "frost_titan",
-  name: "The Frost Titan",
+  name: "Frostbane",
   subtitle: "Lord of the Eternal Winter",
   lore: "An ancient giant frozen in ice for an age. Now thawed and furious, it seeks to freeze the world.",
+  introText: "The mountain shakes beneath a frozen giant.",
   maxHp: 520,
   w: 78, h: 96,
   bgGradient: ["#0c2444", "#020c1b"],
+  arena: "blizzard_peak",
   phases: [
     {
       hpThreshold: 1.0,
@@ -840,12 +846,14 @@ const plagueDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: numbe
 
 export const plagueBringer: BossDefinition = {
   id: "plague_bringer",
-  name: "The Plague Bringer",
+  name: "Plague Bringer",
   subtitle: "Harbinger of the Final Rot",
   lore: "A necromancer who unleashed a pestilence that consumed three empires. Death follows in its wake.",
+  introText: "The air itself has begun to rot.",
   maxHp: 480,
   w: 70, h: 88,
   bgGradient: ["#1a2e00", "#020a00"],
+  arena: "witch_tower_top",
   phases: [
     {
       hpThreshold: 1.0,
@@ -913,66 +921,220 @@ export const plagueBringer: BossDefinition = {
 };
 
 // ─────────────────────────────────────────────
-// THE VOID LEVIATHAN (final boss)
+// THE VOID LEVIATHAN
 // ─────────────────────────────────────────────
-const leviDrawBoss = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
+const leviDrawBoss = (
+  ctx: CanvasRenderingContext2D,
+  boss: BossState,
+  frame: number
+) => {
   const { pos, def } = boss;
   const phase = def.phases[boss.phase];
-  const pulse = 1 + Math.sin(frame * 0.07) * 0.08;
-  ctx.save();
-  ctx.shadowColor = phase.glowColor;
-  ctx.shadowBlur = 30;
 
-  // Outer ring distortion
-  ctx.globalAlpha = 0.15;
-  ctx.fillStyle = phase.glowColor;
+  const cx = pos.x + def.w / 2;
+  const cy = pos.y + def.h / 2;
+
+  const pulse =
+    1 + Math.sin(frame * 0.07) * 0.06;
+
+  ctx.save();
+
+  ctx.shadowColor = phase.glowColor;
+  ctx.shadowBlur = 18;
+
+  // ── Outer void distortion ───────────────────────────────────────
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = "#14071f";
+
   ctx.beginPath();
-  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 80 * pulse, 70 * pulse, frame * 0.01, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx,
+    cy,
+    82 * pulse,
+    72 * pulse,
+    frame * 0.01,
+    0,
+    Math.PI * 2
+  );
   ctx.fill();
+
   ctx.globalAlpha = 1;
 
-  // Tentacles
-  ctx.strokeStyle = phase.color;
-  ctx.lineWidth = 7;
+  // ── Dark tentacles ──────────────────────────────────────────────
+  ctx.strokeStyle = "#09090b";
+  ctx.lineWidth = 8;
+
   for (let i = 0; i < 6; i++) {
-    const baseAngle = frame * 0.04 + (i / 6) * Math.PI * 2;
+    const baseAngle =
+      frame * 0.04 +
+      (i / 6) * Math.PI * 2;
+
+    const len =
+      55 +
+      Math.sin(
+        frame * 0.08 + i * 1.2
+      ) * 20;
+
+    const cx1 =
+      cx +
+      Math.cos(baseAngle + 0.5) *
+        len *
+        0.5;
+
+    const cy1 =
+      cy +
+      Math.sin(baseAngle + 0.5) *
+        len *
+        0.5;
+
+    const ex =
+      cx +
+      Math.cos(baseAngle) * len;
+
+    const ey =
+      cy +
+      Math.sin(baseAngle) * len;
+
     ctx.beginPath();
-    ctx.moveTo(pos.x + def.w / 2, pos.y + def.h / 2);
-    const len = 55 + Math.sin(frame * 0.08 + i * 1.2) * 20;
-    const cx1 = pos.x + def.w / 2 + Math.cos(baseAngle + 0.5) * len * 0.5;
-    const cy1 = pos.y + def.h / 2 + Math.sin(baseAngle + 0.5) * len * 0.5;
-    const ex = pos.x + def.w / 2 + Math.cos(baseAngle) * len;
-    const ey = pos.y + def.h / 2 + Math.sin(baseAngle) * len;
-    ctx.quadraticCurveTo(cx1, cy1, ex, ey);
+    ctx.moveTo(cx, cy);
+    ctx.quadraticCurveTo(
+      cx1,
+      cy1,
+      ex,
+      ey
+    );
     ctx.stroke();
-    // Tentacle tip
-    ctx.fillStyle = phase.glowColor;
+
+    // Dim purple tips
+    ctx.fillStyle = "#2e1065";
+
     ctx.beginPath();
-    ctx.arc(ex, ey, 6, 0, Math.PI * 2);
+    ctx.arc(
+      ex,
+      ey,
+      5,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
   }
 
-  // Core
-  const coreGrad = ctx.createRadialGradient(pos.x + def.w / 2, pos.y + def.h / 2, 0, pos.x + def.w / 2, pos.y + def.h / 2, 40 * pulse);
-  coreGrad.addColorStop(0, "#ffffff");
-  coreGrad.addColorStop(0.2, phase.glowColor);
-  coreGrad.addColorStop(0.7, phase.color);
-  coreGrad.addColorStop(1, "#000010");
+  // ── Black body / core ───────────────────────────────────────────
+  const coreGrad =
+    ctx.createRadialGradient(
+      cx,
+      cy,
+      0,
+      cx,
+      cy,
+      42 * pulse
+    );
+
+  coreGrad.addColorStop(
+    0,
+    "#050507"
+  );
+
+  coreGrad.addColorStop(
+    0.25,
+    "#0a0a0d"
+  );
+
+  coreGrad.addColorStop(
+    0.55,
+    "#12081c"
+  );
+
+  coreGrad.addColorStop(
+    0.82,
+    "#24103a"
+  );
+
+  coreGrad.addColorStop(
+    1,
+    "#000000"
+  );
+
   ctx.fillStyle = coreGrad;
-  ctx.shadowBlur = 40;
+  ctx.shadowBlur = 24;
+
   ctx.beginPath();
-  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 40 * pulse, 36 * pulse, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx,
+    cy,
+    42 * pulse,
+    38 * pulse,
+    0,
+    0,
+    Math.PI * 2
+  );
   ctx.fill();
 
-  // Void eye
-  ctx.fillStyle = "#000010";
+  // Subtle outline
+  ctx.strokeStyle =
+    "rgba(168,85,247,0.18)";
+
+  ctx.lineWidth = 2;
+
   ctx.beginPath();
-  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 16, 20, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx,
+    cy,
+    45 * pulse,
+    40 * pulse,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.stroke();
+
+  // ── Void eye ────────────────────────────────────────────────────
+  ctx.fillStyle = "#000000";
+
+  ctx.beginPath();
+  ctx.ellipse(
+    cx,
+    cy,
+    17,
+    21,
+    0,
+    0,
+    Math.PI * 2
+  );
   ctx.fill();
-  ctx.fillStyle = phase.glowColor;
-  ctx.shadowBlur = 20;
+
+  // Dim purple eye
+  ctx.fillStyle =
+    phase.glowColor;
+
+  ctx.globalAlpha = 0.75;
+  ctx.shadowBlur = 12;
+
   ctx.beginPath();
-  ctx.ellipse(pos.x + def.w / 2, pos.y + def.h / 2, 7, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx,
+    cy,
+    6,
+    8,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+
+  // Tiny eye highlight
+  ctx.globalAlpha = 1;
+  ctx.fillStyle =
+    "rgba(255,255,255,0.18)";
+
+  ctx.beginPath();
+  ctx.arc(
+    cx - 2,
+    cy - 3,
+    1.5,
+    0,
+    Math.PI * 2
+  );
   ctx.fill();
 
   ctx.restore();
@@ -983,13 +1145,15 @@ export const voidLeviathan: BossDefinition = {
   name: "The Void Leviathan",
   subtitle: "End of All Things",
   lore: "A cosmic entity that consumes entire dimensions. The final challenge — defeat it to end the nightmare.",
+  introText: "From the darkness above, something descends...",
   maxHp: 600,
   w: 90, h: 90,
   bgGradient: ["#0f0121", "#000005"],
+  arena: "void",
   phases: [
     {
       hpThreshold: 1.0,
-      color: "#4c1d95", glowColor: "#c084fc",
+      color: "#14091f", glowColor: "#8b5cf6",
       speed: 1.8,
       attacks: [
         {
@@ -1020,7 +1184,7 @@ export const voidLeviathan: BossDefinition = {
     },
     {
       hpThreshold: 0.6,
-      color: "#3b0764", glowColor: "#e879f9",
+      color: "#0f0618", glowColor: "#a855f7",
       speed: 2.3,
       attacks: [
         {
@@ -1099,32 +1263,34 @@ import {
   arachnia,
 } from "./bosses2";
 import { cerberus, satan, calamitas } from "./bosses3";
-import { maledictus, scylla, vharos } from "./bosses4";
+import { maledictus, scylla, vharos, templeGolem, clawdian, obliterator } from "./bosses4";
 
 export const ALL_BOSSES: BossDefinition[] = [
-  sandworm,
-  dragonTyrant,
-  shadowGolem,
-  frostTitan,
-  plagueBringer,
-  voidLeviathan,
   ukko,
+  sandworm,
+  templeGolem,
   oceanLeviathan,
   ignarath,
+  dragonTyrant,
+  plagueBringer,
+  mirefall,
+  frostTitan,
+  crystallex,
+  shadowGolem,
+  voidLeviathan,
+  zyx,
+  arachnia,
+  gorgath,
+  clawdian,
+  scylla,
+  eclipseSpecter,
+  nexus,
   seraphel,
   malachar,
-  zyx,
-  crystallex,
-  mirefall,
-  nexus,
-  gorgath,
-  eclipseSpecter,
-  arachnia,
-  cerberus,
-  satan,
   maledictus,
-  scylla,
   vharos,
+  cerberus,
+  obliterator,
   calamitas,
 ];
 

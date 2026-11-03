@@ -1,6 +1,19 @@
 export type GameScreen = "menu" | "select" | "fight" | "bossrush" | "victory" | "gameover";
 export type WeaponType = "sword" | "hand_cannon";
 
+export type PlayerSkin =
+  | "default"
+  | "red"
+  | "blue"
+  | "green"
+  | "yellow"
+  | "magenta"
+  | "cool"
+  | "engineer"
+  | "bronze"
+  | "silver"
+  | "gold";
+
 export interface Vec2 { x: number; y: number; }
 
 export interface Rect { x: number; y: number; w: number; h: number; }
@@ -14,7 +27,20 @@ export interface Projectile {
   color: string;
   fromBoss: boolean;
   life: number; // frames until despawn
-  type?: "normal" | "wave" | "laser" | "fire" | "ice" | "poison" | "sand" | "web" | "debris" | "slash" | "great_slash" | "big_orb";
+  type?:
+    | "normal"
+    | "wave"
+    | "laser"
+    | "fire"
+    | "ice"
+    | "poison"
+    | "sand"
+    | "web"
+    | "debris"
+    | "slash"
+    | "great_slash"
+    | "big_orb"
+    | "maledictus_blade";
   // Minion support: projectiles with minionHp act as enemies with their own HP
   minionHp?: number;
   minionMaxHp?: number;
@@ -75,6 +101,7 @@ export interface BossDefinition {
   name: string;
   subtitle: string;
   lore: string;
+  introText?: string;
   maxHp: number;
   w: number;
   h: number;
@@ -82,7 +109,31 @@ export interface BossDefinition {
   bgGradient: [string, string];
   drawBoss: (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => void;
   // Optional special arena type
-  arena?: "standard" | "forest" | "ocean" | "sky" | "hell" | "void";
+  arena?:
+    | "standard"
+    | "forest"
+    | "ocean"
+    | "sky"
+    | "hell"
+    | "void"
+    | "desert"
+    | "swamp"
+    | "witch_tower_top"
+    | "hive"
+    | "corrupt_server"
+    | "astral_halo"
+    | "obliterator_temple"
+    | "volcano"
+    | "hell_gate"
+    | "hell_throne"
+    | "blizzard_peak"
+    | "chaos"
+    | "sky_palace_gate"
+    | "sky_palace_interior"
+    | "sky_palace_top"
+    | "maledictus_hall"
+    | "crystal_cavern"
+    | "arceus_heaven";
 }
 
 export interface BossState {
