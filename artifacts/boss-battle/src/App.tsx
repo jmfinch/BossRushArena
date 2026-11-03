@@ -142,7 +142,84 @@ function getRushRank(
   };
 }
 
+
+/** Plays once per page load; returning to the menu does not replay it. */
 export default function App() {
+  const [introStage, setIntroStage] = useState<"intro" | "reveal" | "done">("intro");
+
+  useEffect(() => {
+    const revealTimer = window.setTimeout(() => setIntroStage("reveal"), 11000);
+    const finishTimer = window.setTimeout(() => setIntroStage("done"), 12000);
+    return () => {
+      window.clearTimeout(revealTimer);
+      window.clearTimeout(finishTimer);
+    };
+  }, []);
+
+  return (
+    <>
+      {introStage !== "intro" && <GameApp />}
+      {introStage !== "done" && (
+        <div
+          className="fixed inset-0 flex items-center justify-center overflow-hidden"
+          role="status"
+          aria-label="Chipy Studios presents Boss Rush Arena"
+          style={{
+            zIndex: 100000,
+            background: "#000",
+            animation: "chipy-startup-screen 12s linear forwards",
+            pointerEvents: "auto",
+          }}
+        >
+          <style>{`
+            @keyframes chipy-startup-screen {
+              0%, 83.333% { background: #000; opacity: 1; }
+              91.667% { background: #fff; opacity: 1; }
+              100% { background: #fff; opacity: 0; }
+            }
+            @keyframes chipy-startup-studio {
+              0%, 16.667% { opacity: 0; }
+              25%, 50% { opacity: 1; }
+              58.333%, 100% { opacity: 0; }
+            }
+            @keyframes chipy-startup-title {
+              0%, 58.333% { opacity: 0; }
+              66.667%, 83.333% { opacity: 1; }
+              91.667%, 100% { opacity: 0; }
+            }
+          `}</style>
+          <p
+            aria-hidden="true"
+            style={{
+              position: "absolute", margin: 0, padding: 24,
+              color: "#fff", textAlign: "center",
+              fontFamily: "monospace", fontSize: "clamp(20px, 4vw, 42px)",
+              letterSpacing: "0.14em", opacity: 0,
+              animation: "chipy-startup-studio 12s linear forwards",
+            }}
+          >
+            Chipy Studios Presents
+          </p>
+          <h1
+            aria-hidden="true"
+            style={{
+              position: "absolute", margin: 0, padding: 24,
+              color: "#fff", textAlign: "center",
+              fontFamily: "monospace", fontSize: "clamp(30px, 7vw, 80px)",
+              fontWeight: 900, letterSpacing: "0.12em", opacity: 0,
+              textShadow: "0 0 28px rgba(196,181,253,0.5)",
+              animation: "chipy-startup-title 12s linear forwards",
+            }}
+          >
+            BOSS RUSH ARENA
+          </h1>
+        </div>
+      )}
+    </>
+  );
+}
+
+function GameApp() {
   const [screen, setScreen] = useState<Screen>("menu");
 
   const [arceusUnlocked, setArceusUnlocked] =
