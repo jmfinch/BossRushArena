@@ -3660,6 +3660,15 @@ if (screen === "skins") {
           </button>
         )}
 
+        {screen === "menu" && (
+          <footer className="mt-10 pb-6 text-center text-xs text-slate-400">
+            <a href="./about.html" className="underline underline-offset-4 transition-colors hover:text-purple-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-300">
+              About &amp; Copyright
+            </a>
+            <p className="mt-2">© 2026 Cefwyn · Chipy Studios</p>
+          </footer>
+        )}
+
         {/* Victory Screen */}
         {screen === "victory" && (
           <div className="flex flex-col items-center justify-center flex-1 gap-6">
