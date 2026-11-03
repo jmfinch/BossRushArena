@@ -6,6 +6,8 @@ let musicNodes: AudioNode[] = [];
 let musicRunning = false;
 let stepCooldown = 0;
 let currentBossId = "";
+let currentMusicStage = 0;
+let musicGeneration = 0;
 let _muted = false;
 
 export function setAudioMuted(v: boolean) { _muted = v; }
@@ -183,251 +185,1178 @@ export function playBossHit() {
 }
 
 // ── Boss music ────────────────────────────────────────────────────────────────
-// Each boss gets a different looping theme via oscillators + LFO modulation
+// Each boss keeps its own theme, but Phase 2, Phase 3, and desperation now
+// transform that theme instead of playing the exact same loop all fight.
+
+type BossTheme = {
+  bass: number[];
+  mel: number[];
+  bpm: number;
+  bassType: OscillatorType;
+  melType: OscillatorType;
+};
+
+const note = (
+  base: number,
+  semitone: number
+) =>
+  base *
+  Math.pow(
+    2,
+    semitone / 12
+  );
+
+const BOSS_THEMES:
+  Record<string, BossTheme> = {
+  sandworm: {
+    bpm: 96,
+    bass: [55,55,49,49,52,52,41,41],
+    mel: [220,0,247,0,220,196,0,175],
+    bassType: "sawtooth",
+    melType: "square",
+  },
+
+  dragon_tyrant: {
+    bpm: 110,
+    bass: [41,41,37,37,44,44,46,41],
+    mel: [330,0,370,330,0,277,330,0],
+    bassType: "sawtooth",
+    melType: "sawtooth",
+  },
+
+  shadow_golem: {
+    bpm: 80,
+    bass: [
+      note(55,-5),0,note(55,-7),0,
+      note(55,-5),0,note(55,-8),0
+    ],
+    mel: [
+      note(440,-5),0,note(440,-4),0,
+      note(440,-5),0,note(440,-7),0
+    ],
+    bassType: "triangle",
+    melType: "sine",
+  },
+
+  frost_titan: {
+    bpm: 72,
+    bass: [
+      note(49,0),0,note(49,-2),0,
+      note(49,3),0,note(49,-5),0
+    ],
+    mel: [
+      note(392,0),0,note(392,2),note(392,3),
+      0,note(392,-2),0,0
+    ],
+    bassType: "triangle",
+    melType: "triangle",
+  },
+
+  plague_bringer: {
+    bpm: 88,
+    bass: [
+      note(44,0),note(44,0),note(44,-3),0,
+      note(44,-1),note(44,-1),note(44,-4),0
+    ],
+    mel: [
+      note(277,0),0,note(277,2),0,
+      note(277,-1),0,note(277,-3),0
+    ],
+    bassType: "sawtooth",
+    melType: "square",
+  },
+
+  void_leviathan: {
+    bpm: 130,
+    bass: [
+      note(37,0),note(37,0),note(37,5),note(37,3),
+      note(37,0),note(37,7),note(37,5),note(37,-2)
+    ],
+    mel: [
+      note(185,0),0,note(185,5),0,
+      note(185,3),note(185,7),0,note(185,-2)
+    ],
+    bassType: "sawtooth",
+    melType: "sawtooth",
+  },
+
+  ukko: {
+    bpm: 78,
+    bass: [65,65,58,58,49,49,58,49],
+    mel: [392,0,440,494,0,440,370,0],
+    bassType: "triangle",
+    melType: "sine",
+  },
+
+  ocean_leviathan: {
+    bpm: 92,
+    bass: [
+      note(41,0),note(41,5),note(41,7),note(41,5),
+      note(41,-2),note(41,0),note(41,3),note(41,0)
+    ],
+    mel: [
+      note(196,0),0,note(196,5),note(196,7),
+      0,note(196,3),note(196,5),0
+    ],
+    bassType: "sine",
+    melType: "triangle",
+  },
+
+  temple_golem: {
+    bpm: 82,
+    bass: [41,41,49,41,37,37,44,37],
+    mel: [196,0,220,0,247,220,0,165],
+    bassType: "triangle",
+    melType: "square",
+  },
+
+  ignarath: {
+    bpm: 128,
+    bass: [46,46,55,46,43,43,58,55],
+    mel: [110,0,146,165,0,138,110,98],
+    bassType: "sawtooth",
+    melType: "square",
+  },
+
+  seraphel: {
+    bpm: 150,
+    bass: [
+      note(55,0),note(55,7),note(55,5),note(55,9),
+      note(55,0),note(55,7),note(55,12),note(55,9)
+    ],
+    mel: [523,0,659,784,0,880,784,659],
+    bassType: "triangle",
+    melType: "sine",
+  },
+
+  malachar: {
+    bpm: 70,
+    bass: [41,0,41,0,49,0,37,0],
+    mel: [
+      note(220,0),0,note(220,-1),0,
+      note(220,-5),0,note(220,-7),0
+    ],
+    bassType: "sawtooth",
+    melType: "square",
+  },
+
+  zyx: {
+    bpm: 145,
+    bass: [55,55,73,55,82,73,55,49],
+    mel: [330,392,0,494,440,0,370,330],
+    bassType: "square",
+    melType: "sawtooth",
+  },
+
+  crystallex: {
+    bpm: 84,
+    bass: [
+      note(49,0),0,note(49,4),0,
+      note(49,7),0,note(49,4),0
+    ],
+    mel: [784,0,988,1175,0,988,880,0],
+    bassType: "triangle",
+    melType: "triangle",
+  },
+
+  mirefall: {
+    bpm: 66,
+    bass: [
+      note(44,0),note(44,-3),0,note(44,-5),
+      note(44,0),0,note(44,-7),0
+    ],
+    mel: [
+      note(277,0),0,0,note(277,-3),
+      0,note(277,-5),note(277,-7),0
+    ],
+    bassType: "sine",
+    melType: "sawtooth",
+  },
+
+  nexus: {
+    bpm: 118,
+    bass: [73,0,73,92,0,82,0,110],
+    mel: [220,247,0,277,220,0,330,277],
+    bassType: "square",
+    melType: "triangle",
+  },
+
+  gorgath: {
+    bpm: 74,
+    bass: [37,37,44,37,37,49,44,37],
+    mel: [147,0,165,0,147,131,0,110],
+    bassType: "sawtooth",
+    melType: "square",
+  },
+
+  eclipse_specter: {
+    bpm: 100,
+    bass: [
+      note(37,0),0,note(37,-5),note(37,2),
+      0,note(37,-7),note(37,-5),0
+    ],
+    mel: [
+      note(330,0),0,note(330,-2),0,
+      note(330,-7),note(330,-5),0,0
+    ],
+    bassType: "sine",
+    melType: "sine",
+  },
+
+  arachnia: {
+    bpm: 108,
+    bass: [55,73,55,82,55,73,92,73],
+    mel: [262,0,311,349,0,392,349,311],
+    bassType: "triangle",
+    melType: "square",
+  },
+
+  clawdian: {
+    bpm: 116,
+    bass: [49,49,58,49,65,58,49,44],
+    mel: [247,0,294,330,0,370,330,294],
+    bassType: "square",
+    melType: "triangle",
+  },
+
+  cerberus: {
+    bpm: 138,
+    bass: [41,41,49,41,55,49,41,37],
+    mel: [165,196,0,220,196,0,165,147],
+    bassType: "sawtooth",
+    melType: "sawtooth",
+  },
+
+  satan: {
+    bpm: 148,
+    bass: [37,37,44,37,49,44,37,32],
+    mel: [110,0,131,147,0,165,147,131],
+    bassType: "sawtooth",
+    melType: "square",
+  },
+
+  arceus: {
+    // Original true-final celestial theme: fast gold arpeggios,
+    // enormous low pulses, and increasingly dense high-register harmony.
+    bpm: 184,
+    bass: [
+      36.71, 55.00, 73.42, 92.50,
+      41.20, 61.74, 82.41, 103.83,
+      46.25, 69.30, 92.50, 116.54,
+      49.00, 73.42, 98.00, 123.47,
+    ],
+    mel: [
+      783.99, 987.77, 1174.66, 1567.98,
+      1318.51, 1174.66, 987.77, 880.00,
+      830.61, 1046.50, 1318.51, 1760.00,
+      1567.98, 1318.51, 1174.66, 987.77,
+    ],
+    bassType: "sawtooth",
+    melType: "triangle",
+  },
+
+  cateus: {
+    // Original celestial final-boss theme:
+    // rapid rising figures, bell-like high register, heavy low pulse,
+    // and expanding harmony. It deliberately does not copy the melody
+    // of any existing game soundtrack.
+    bpm: 172,
+    bass: [
+      41.20, 61.74, 55.00, 82.41,
+      46.25, 69.30, 61.74, 92.50,
+      49.00, 73.42, 65.41, 98.00,
+      55.00, 82.41, 73.42, 110.00,
+    ],
+    mel: [
+      659.25, 783.99, 987.77, 1174.66,
+      987.77, 880.00, 783.99, 1046.50,
+      698.46, 880.00, 1046.50, 1318.51,
+      1174.66, 987.77, 880.00, 783.99,
+    ],
+    bassType: "sawtooth",
+    melType: "triangle",
+  },
+
+  calamitas: {
+    bpm: 168,
+    bass: [33,33,39,33,46,39,33,31],
+    mel: [523,0,622,740,0,831,740,622],
+    bassType: "sawtooth",
+    melType: "square",
+  },
+
+  maledictus: {
+    bpm: 104,
+    bass: [41,0,49,41,37,0,44,0],
+    mel: [330,0,392,440,0,370,330,0],
+    bassType: "triangle",
+    melType: "sine",
+  },
+
+  scylla: {
+    bpm: 122,
+    bass: [49,49,56,49,61,56,49,44],
+    mel: [262,0,330,392,0,349,294,0],
+    bassType: "sawtooth",
+    melType: "triangle",
+  },
+
+  vharos: {
+    bpm: 136,
+    bass: [37,0,44,49,37,0,55,49],
+    mel: [185,0,277,330,0,247,220,0],
+    bassType: "square",
+    melType: "sawtooth",
+  },
+
+  obliterator: {
+    bpm: 124,
+    bass: [37,37,46,37,55,46,41,37],
+    mel: [185,0,220,277,0,247,220,165],
+    bassType: "square",
+    melType: "triangle",
+  },
+};
 
 function stopMusic() {
   musicRunning = false;
+  musicGeneration++;
+
   musicNodes.forEach(n => {
-    try { (n as OscillatorNode).stop?.(); } catch (_) {}
-    try { n.disconnect(); } catch (_) {}
+    try {
+      (n as OscillatorNode)
+        .stop?.();
+    }
+    catch (_) {}
+
+    try {
+      n.disconnect();
+    }
+    catch (_) {}
   });
+
   musicNodes = [];
 }
 
-function scheduleLoop(notes: number[], bpm: number, dest: GainNode, oType: OscillatorType, gainVal: number, stepCb?: (beat: number) => void) {
+function scheduleLoop(
+  notes: number[],
+  bpm: number,
+  dest: GainNode,
+  oType: OscillatorType,
+  gainVal: number,
+  generation = musicGeneration,
+  stepCb?: (beat: number) => void
+) {
   const c = getCtx();
-  const beatDur = 60 / bpm;
+  const beatDur =
+    60 / bpm;
+
   let beat = 0;
 
-  function scheduleBeat(time: number) {
-    if (!musicRunning) return;
-    const note = notes[beat % notes.length];
-    if (note > 0) {
-      const g = c.createGain();
-      g.gain.setValueAtTime(gainVal, time);
-      g.gain.exponentialRampToValueAtTime(0.001, time + beatDur * 0.85);
+  function scheduleBeat(
+    time: number
+  ) {
+    if (
+      !musicRunning ||
+      generation !==
+        musicGeneration
+    ) {
+      return;
+    }
+
+    const noteFreq =
+      notes[
+        beat %
+        notes.length
+      ];
+
+    if (noteFreq > 0) {
+      const g =
+        c.createGain();
+
+      g.gain.setValueAtTime(
+        gainVal,
+        time
+      );
+
+      g.gain.exponentialRampToValueAtTime(
+        0.001,
+        time +
+        beatDur * 0.85
+      );
+
       g.connect(dest);
 
-      const osc = c.createOscillator();
-      osc.type = oType;
-      osc.frequency.setValueAtTime(note, time);
+      const osc =
+        c.createOscillator();
+
+      osc.type =
+        oType;
+
+      osc.frequency.setValueAtTime(
+        noteFreq,
+        time
+      );
+
       osc.connect(g);
+
       osc.start(time);
-      osc.stop(time + beatDur * 0.9);
-      musicNodes.push(osc, g);
+
+      osc.stop(
+        time +
+        beatDur * 0.9
+      );
+
+      musicNodes.push(
+        osc,
+        g
+      );
     }
+
     stepCb?.(beat);
+
     beat++;
-    // Schedule next beat a bit ahead
-    setTimeout(() => { if (musicRunning) scheduleBeat(c.currentTime + beatDur * 0.05); }, (beatDur * 0.9) * 1000);
+
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation ===
+            musicGeneration
+        ) {
+          scheduleBeat(
+            c.currentTime +
+            beatDur * 0.05
+          );
+        }
+      },
+      beatDur *
+      0.9 *
+      1000
+    );
   }
 
-  scheduleBeat(c.currentTime);
+  scheduleBeat(
+    c.currentTime
+  );
 }
 
-// Frequency helpers
-const note = (base: number, semitone: number) => base * Math.pow(2, semitone / 12);
+function getTheme(
+  bossId: string
+): BossTheme {
+  return (
+    BOSS_THEMES[bossId] ??
+    BOSS_THEMES.sandworm
+  );
+}
 
-export function startBossMusic(bossId: string) {
-  if (musicRunning && currentBossId === bossId) return;
+function playBossTransitionCue(
+  bossId: string,
+  stage: number
+) {
+  if (_muted) {
+    return;
+  }
+
+  const theme =
+    getTheme(bossId);
+
+  const root =
+    theme.mel.find(
+      freq =>
+        freq > 0
+    ) ??
+    220;
+
+  // The cue inherits the boss's own theme root, so every transition
+  // still sounds like that boss rather than one generic phase-change sound.
+  if (
+    bossId ===
+      "void_leviathan"
+  ) {
+    playOsc(
+      root * 0.5,
+      "sawtooth",
+      0.16,
+      0.01,
+      0.12,
+      0.42,
+      root * 0.16
+    );
+  }
+  else if (
+    bossId ===
+      "frost_titan" ||
+    bossId ===
+      "crystallex"
+  ) {
+    playOsc(
+      root * 1.5,
+      "triangle",
+      0.13,
+      0.004,
+      0.08,
+      0.35,
+      root * 2.2
+    );
+  }
+  else if (
+    bossId ===
+      "satan" ||
+    bossId ===
+      "cerberus" ||
+    bossId ===
+      "ignarath"
+  ) {
+    playOsc(
+      root * 0.45,
+      "sawtooth",
+      0.17,
+      0.008,
+      0.12,
+      0.36,
+      root * 0.8
+    );
+  }
+  else if (
+    bossId ===
+      "calamitas"
+  ) {
+    playOsc(
+      root,
+      "square",
+      0.13,
+      0.003,
+      0.06,
+      0.32,
+      root * 1.5
+    );
+
+    playOsc(
+      root * 0.72,
+      "sawtooth",
+      0.10,
+      0.003,
+      0.06,
+      0.34,
+      root * 0.42
+    );
+  }
+  else {
+    playOsc(
+      root *
+      (
+        1 +
+        stage * 0.08
+      ),
+      theme.melType,
+      0.11,
+      0.004,
+      0.06,
+      0.28,
+      root *
+      (
+        1.15 +
+        stage * 0.12
+      )
+    );
+  }
+}
+
+function scheduleArceusFinalLayers(
+  dest: GainNode,
+  bpm: number,
+  stage: number,
+  generation: number
+) {
+  const crownArp = [
+    783.99, 987.77, 1318.51, 1567.98,
+    987.77, 1318.51, 1760.00, 2093.00,
+    880.00, 1174.66, 1567.98, 1975.53,
+    987.77, 1318.51, 1760.00, 2349.32,
+  ];
+
+  const goldBells = [
+    1567.98, 0, 1975.53, 2349.32,
+    0, 2093.00, 1760.00, 1567.98,
+    1760.00, 0, 2093.00, 2637.02,
+    2349.32, 1975.53, 1760.00, 0,
+  ];
+
+  const march = [
+    36.71, 36.71, 55.00, 73.42,
+    41.20, 41.20, 61.74, 82.41,
+    46.25, 46.25, 69.30, 92.50,
+    49.00, 49.00, 73.42, 98.00,
+  ];
+
+  scheduleLoop(
+    goldBells,
+    bpm * 0.5,
+    dest,
+    "sine",
+    0.042,
+    generation
+  );
+
+  if (stage >= 1) {
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation === musicGeneration
+        ) {
+          scheduleLoop(
+            crownArp,
+            bpm * 2,
+            dest,
+            "triangle",
+            0.047,
+            generation
+          );
+        }
+      },
+      60
+    );
+  }
+
+  if (stage >= 2) {
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation === musicGeneration
+        ) {
+          scheduleLoop(
+            march,
+            bpm * 1.6,
+            dest,
+            "sawtooth",
+            0.076,
+            generation
+          );
+        }
+      },
+      35
+    );
+  }
+
+  if (stage >= 3) {
+    const eventLine = [
+      1318.51, 1174.66, 987.77, 880.00,
+      987.77, 1318.51, 1760.00, 2093.00,
+      1567.98, 1396.91, 1174.66, 1046.50,
+      1318.51, 1760.00, 2093.00, 2637.02,
+    ];
+
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation === musicGeneration
+        ) {
+          scheduleLoop(
+            eventLine,
+            bpm,
+            dest,
+            "square",
+            0.039,
+            generation
+          );
+        }
+      },
+      110
+    );
+  }
+}
+
+function scheduleCateusCelestialLayers(
+  dest: GainNode,
+  bpm: number,
+  stage: number,
+  generation: number
+) {
+  // These lines are fully original. The goal is a rapidly escalating,
+  // cosmic "two enormous forces colliding" final-boss feeling:
+  // bright bells + fast arpeggios + a relentless low pulse.
+
+  const bellLine = [
+    1318.51, 1567.98, 1760.00, 2093.00,
+    1760.00, 1567.98, 1396.91, 1174.66,
+    1396.91, 1760.00, 2093.00, 2349.32,
+    2093.00, 1760.00, 1567.98, 1318.51,
+  ];
+
+  const risingArp = [
+    329.63, 493.88, 659.25, 987.77,
+    369.99, 554.37, 739.99, 1108.73,
+    392.00, 587.33, 783.99, 1174.66,
+    440.00, 659.25, 880.00, 1318.51,
+  ];
+
+  const collisionPulse = [
+    41.20, 41.20, 61.74, 41.20,
+    55.00, 41.20, 82.41, 61.74,
+    46.25, 46.25, 69.30, 46.25,
+    61.74, 46.25, 92.50, 69.30,
+  ];
+
+  // Bright celestial bell layer.
+  scheduleLoop(
+    bellLine,
+    bpm * 0.5,
+    dest,
+    "sine",
+    stage >= 2
+      ? 0.048
+      : 0.035,
+    generation
+  );
+
+  // Phase 2 onward: rapid ascending/descending arpeggios.
+  if (stage >= 1) {
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation === musicGeneration
+        ) {
+          scheduleLoop(
+            risingArp,
+            bpm * 2,
+            dest,
+            "triangle",
+            stage >= 3
+              ? 0.052
+              : 0.041,
+            generation
+          );
+        }
+      },
+      80
+    );
+  }
+
+  // Phase 3 onward: heavy "approaching collision" pulse.
+  if (stage >= 2) {
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation === musicGeneration
+        ) {
+          scheduleLoop(
+            collisionPulse,
+            bpm * 1.5,
+            dest,
+            "sawtooth",
+            0.070,
+            generation
+          );
+        }
+      },
+      40
+    );
+  }
+
+  // Phase 4: a second high line moving against the first,
+  // making The CAT Event sound much larger and more unstable.
+  if (stage >= 3) {
+    const counterLine = [
+      987.77, 880.00, 783.99, 698.46,
+      783.99, 987.77, 1174.66, 1396.91,
+      1046.50, 932.33, 830.61, 739.99,
+      880.00, 1108.73, 1318.51, 1567.98,
+    ];
+
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation === musicGeneration
+        ) {
+          scheduleLoop(
+            counterLine,
+            bpm,
+            dest,
+            "square",
+            0.036,
+            generation
+          );
+        }
+      },
+      120
+    );
+  }
+}
+
+export function startBossMusic(
+  bossId: string,
+  stage = 0
+) {
+  if (
+    musicRunning &&
+    currentBossId ===
+      bossId &&
+    currentMusicStage ===
+      stage
+  ) {
+    return;
+  }
+
   stopMusic();
-  currentBossId = bossId;
+
+  currentBossId =
+    bossId;
+
+  currentMusicStage =
+    stage;
+
   musicRunning = true;
 
-  const c = getCtx();
-  const musicGain = c.createGain();
-  musicGain.gain.setValueAtTime(0, c.currentTime);
-  musicGain.gain.linearRampToValueAtTime(0.18, c.currentTime + 1.5);
-  musicGain.connect(getMaster());
-  musicNodes.push(musicGain);
+  const generation =
+    musicGeneration;
 
-  // Low-pass filter for warmth
-  const filt = c.createBiquadFilter();
-  filt.type = "lowpass";
-  filt.frequency.setValueAtTime(1800, c.currentTime);
-  filt.connect(musicGain);
-  musicNodes.push(filt);
+  const c =
+    getCtx();
 
-  // Each boss gets distinct melody + bass
-  const themes: Record<string, { bass: number[]; mel: number[]; bpm: number; bassType: OscillatorType; melType: OscillatorType }> = {
-    sandworm: {
-      bpm: 96,
-      bass: [55, 55, 49, 49, 52, 52, 41, 41].map(n => note(55, n - 55)), // E1 area
-      mel:  [220, 0, 247, 0, 220, 196, 0, 175].map((f, i) => f || 0),
-      bassType: "sawtooth", melType: "square",
-    },
-    dragon_tyrant: {
-      bpm: 110,
-      bass: [41, 41, 37, 37, 44, 44, 46, 41].map(n => note(41, n - 41)),
-      mel:  [330, 0, 370, 330, 0, 277, 330, 0],
-      bassType: "sawtooth", melType: "sawtooth",
-    },
-    shadow_golem: {
-      bpm: 80,
-      bass: [note(55, -5), 0, note(55, -7), 0, note(55, -5), 0, note(55, -8), 0],
-      mel:  [note(440, -5), 0, note(440, -4), 0, note(440, -5), 0, note(440, -7), 0],
-      bassType: "triangle", melType: "sine",
-    },
-    frost_titan: {
-      bpm: 72,
-      bass: [note(49, 0), 0, note(49, -2), 0, note(49, 3), 0, note(49, -5), 0],
-      mel:  [note(392, 0), 0, note(392, 2), note(392, 3), 0, note(392, -2), 0, 0],
-      bassType: "triangle", melType: "triangle",
-    },
-    plague_bringer: {
-      bpm: 88,
-      bass: [note(44, 0), note(44, 0), note(44, -3), 0, note(44, -1), note(44, -1), note(44, -4), 0],
-      mel:  [note(277, 0), 0, note(277, 2), 0, note(277, -1), 0, note(277, -3), 0],
-      bassType: "sawtooth", melType: "square",
-    },
-    void_leviathan: {
-      bpm: 130,
-      bass: [note(37, 0), note(37, 0), note(37, 5), note(37, 3), note(37, 0), note(37, 7), note(37, 5), note(37, -2)],
-      mel:  [note(185, 0), 0, note(185, 5), 0, note(185, 3), note(185, 7), 0, note(185, -2)],
-      bassType: "sawtooth", melType: "sawtooth",
-    },
-    ukko: {
-      bpm: 78,
-      bass: [65, 65, 58, 58, 49, 49, 58, 49],
-      mel: [392, 0, 440, 494, 0, 440, 370, 0],
-      bassType: "triangle", melType: "sine",
-    },
-    ocean_leviathan: {
-      bpm: 92,
-      bass: [note(41, 0), note(41, 5), note(41, 7), note(41, 5), note(41, -2), note(41, 0), note(41, 3), note(41, 0)],
-      mel: [note(196, 0), 0, note(196, 5), note(196, 7), 0, note(196, 3), note(196, 5), 0],
-      bassType: "sine", melType: "triangle",
-    },
-    ignarath: {
-      bpm: 128,
-      bass: [46, 46, 55, 46, 43, 43, 58, 55],
-      mel: [110, 0, 146, 165, 0, 138, 110, 98],
-      bassType: "sawtooth", melType: "square",
-    },
-    seraphel: {
-      bpm: 150,
-      bass: [note(55, 0), note(55, 7), note(55, 5), note(55, 9), note(55, 0), note(55, 7), note(55, 12), note(55, 9)],
-      mel: [523, 0, 659, 784, 0, 880, 784, 659],
-      bassType: "triangle", melType: "sine",
-    },
-    malachar: {
-      bpm: 70,
-      bass: [41, 0, 41, 0, 49, 0, 37, 0],
-      mel: [note(220, 0), 0, note(220, -1), 0, note(220, -5), 0, note(220, -7), 0],
-      bassType: "sawtooth", melType: "square",
-    },
-    zyx: {
-      bpm: 145,
-      bass: [55, 55, 73, 55, 82, 73, 55, 49],
-      mel: [330, 392, 0, 494, 440, 0, 370, 330],
-      bassType: "square", melType: "sawtooth",
-    },
-    crystallex: {
-      bpm: 84,
-      bass: [note(49, 0), 0, note(49, 4), 0, note(49, 7), 0, note(49, 4), 0],
-      mel: [784, 0, 988, 1175, 0, 988, 880, 0],
-      bassType: "triangle", melType: "triangle",
-    },
-    mirefall: {
-      bpm: 66,
-      bass: [note(44, 0), note(44, -3), 0, note(44, -5), note(44, 0), 0, note(44, -7), 0],
-      mel: [note(277, 0), 0, 0, note(277, -3), 0, note(277, -5), note(277, -7), 0],
-      bassType: "sine", melType: "sawtooth",
-    },
-    nexus: {
-      bpm: 118,
-      bass: [73, 0, 73, 92, 0, 82, 0, 110],
-      mel: [220, 247, 0, 277, 220, 0, 330, 277],
-      bassType: "square", melType: "triangle",
-    },
-    gorgath: {
-      bpm: 74,
-      bass: [37, 37, 44, 37, 37, 49, 44, 37],
-      mel: [147, 0, 165, 0, 147, 131, 0, 110],
-      bassType: "sawtooth", melType: "square",
-    },
-    eclipse_specter: {
-      bpm: 100,
-      bass: [note(37, 0), 0, note(37, -5), note(37, 2), 0, note(37, -7), note(37, -5), 0],
-      mel: [note(330, 0), 0, note(330, -2), 0, note(330, -7), note(330, -5), 0, 0],
-      bassType: "sine", melType: "sine",
-    },
-    arachnia: {
-      bpm: 108,
-      bass: [55, 73, 55, 82, 55, 73, 92, 73],
-      mel: [262, 0, 311, 349, 0, 392, 349, 311],
-      bassType: "triangle", melType: "square",
-    },
-    cerberus: {
-      bpm: 138,
-      bass: [41, 41, 49, 41, 55, 49, 41, 37],
-      mel: [165, 196, 0, 220, 196, 0, 165, 147],
-      bassType: "sawtooth", melType: "sawtooth",
-    },
-    satan: {
-      bpm: 148,
-      bass: [37, 37, 44, 37, 49, 44, 37, 32],
-      mel: [110, 0, 131, 147, 0, 165, 147, 131],
-      bassType: "sawtooth", melType: "square",
-    },
-    calamitas: {
-      // Final-boss theme: fast, dissonant, and layered for the last encounter.
-      bpm: 168,
-      bass: [33, 33, 39, 33, 46, 39, 33, 31],
-      mel: [523, 0, 622, 740, 0, 831, 740, 622],
-      bassType: "sawtooth", melType: "square",
-    },
-    maledictus: {
-      bpm: 104,
-      bass: [41, 0, 49, 41, 37, 0, 44, 0],
-      mel: [330, 0, 392, 440, 0, 370, 330, 0],
-      bassType: "triangle", melType: "sine",
-    },
-    scylla: {
-      bpm: 122,
-      bass: [49, 49, 56, 49, 61, 56, 49, 44],
-      mel: [262, 0, 330, 392, 0, 349, 294, 0],
-      bassType: "sawtooth", melType: "triangle",
-    },
-    vharos: {
-      bpm: 136,
-      bass: [37, 0, 44, 49, 37, 0, 55, 49],
-      mel: [185, 0, 277, 330, 0, 247, 220, 0],
-      bassType: "square", melType: "sawtooth",
-    },
-  };
+  const theme =
+    getTheme(
+      bossId
+    );
 
-  const theme = themes[bossId] ?? themes.sandworm;
+  const stageMultiplier =
+    stage === 0
+      ? 1
+      : stage === 1
+      ? 1.12
+      : stage === 2
+      ? 1.27
+      : stage === 3
+      ? 1.42
+      : 1.58;
 
-  scheduleLoop(theme.bass, theme.bpm, filt as unknown as GainNode, theme.bassType, 0.22);
-  // Melody at half BPM offset
-  setTimeout(() => {
-    if (musicRunning) scheduleLoop(theme.mel, theme.bpm, filt as unknown as GainNode, theme.melType, 0.12);
-  }, (60 / theme.bpm) * 500); // half beat offset
+  const bpm =
+    theme.bpm *
+    stageMultiplier;
 
-  // Calamitas gets a third, dissonant counter-melody so the final fight
-  // sounds more like a climax than a normal boss encounter.
-  if (bossId === "calamitas") {
-    setTimeout(() => {
-      if (musicRunning) {
+  const musicGain =
+    c.createGain();
+
+  musicGain.gain.setValueAtTime(
+    0,
+    c.currentTime
+  );
+
+  musicGain.gain.linearRampToValueAtTime(
+    stage >= 4
+      ? 0.22
+      : 0.18,
+    c.currentTime +
+    0.75
+  );
+
+  musicGain.connect(
+    getMaster()
+  );
+
+  musicNodes.push(
+    musicGain
+  );
+
+  const filt =
+    c.createBiquadFilter();
+
+  filt.type =
+    "lowpass";
+
+  filt.frequency.setValueAtTime(
+    stage === 0
+      ? 1800
+      : stage === 1
+      ? 2300
+      : stage === 2
+      ? 3000
+      : 3800,
+    c.currentTime
+  );
+
+  filt.Q.setValueAtTime(
+    stage >= 2
+      ? 1.1
+      : 0.65,
+    c.currentTime
+  );
+
+  filt.connect(
+    musicGain
+  );
+
+  musicNodes.push(
+    filt
+  );
+
+  scheduleLoop(
+    theme.bass,
+    bpm,
+    filt as unknown as GainNode,
+    theme.bassType,
+    stage >= 4
+      ? 0.25
+      : 0.22,
+    generation
+  );
+
+  setTimeout(
+    () => {
+      if (
+        musicRunning &&
+        generation ===
+          musicGeneration
+      ) {
         scheduleLoop(
-          [784, 0, 932, 0, 1047, 932, 0, 831],
-          theme.bpm,
+          theme.mel,
+          bpm,
           filt as unknown as GainNode,
-          "triangle",
-          0.07
+          theme.melType,
+          stage >= 2
+            ? 0.14
+            : 0.12,
+          generation
         );
       }
-    }, (60 / theme.bpm) * 250);
+    },
+    (
+      60 /
+      bpm
+    ) *
+    500
+  );
+
+  // Phase 2: the boss's melody gains an octave echo.
+  if (
+    stage >= 1
+  ) {
+    const echo =
+      theme.mel.map(
+        freq =>
+          freq > 0
+            ? freq * 2
+            : 0
+      );
+
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation ===
+            musicGeneration
+        ) {
+          scheduleLoop(
+            echo,
+            bpm / 2,
+            filt as unknown as GainNode,
+            "triangle",
+            stage >= 4
+              ? 0.065
+              : 0.04,
+            generation
+          );
+        }
+      },
+      150
+    );
   }
+
+  // Phase 3: add a tense counter-line derived from this boss's melody.
+  if (
+    stage >= 2
+  ) {
+    const counter =
+      theme.mel.map(
+        (freq, index) => {
+          if (
+            freq <= 0
+          ) {
+            return 0;
+          }
+
+          return (
+            freq *
+            (
+              index % 2 === 0
+                ? 1.5
+                : 1.25
+            )
+          );
+        }
+      );
+
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation ===
+            musicGeneration
+        ) {
+          scheduleLoop(
+            counter,
+            bpm,
+            filt as unknown as GainNode,
+            "sine",
+            0.055,
+            generation
+          );
+        }
+      },
+      90
+    );
+  }
+
+  // Desperation: fast repeating pulse underneath the transformed theme.
+  if (
+    stage >= 4
+  ) {
+    const pulseRoot =
+      theme.bass.find(
+        freq =>
+          freq > 0
+      ) ??
+      55;
+
+    const pulse = [
+      pulseRoot,
+      pulseRoot,
+      0,
+      pulseRoot * 1.5,
+      pulseRoot,
+      0,
+      pulseRoot * 1.25,
+      pulseRoot,
+    ];
+
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation ===
+            musicGeneration
+        ) {
+          scheduleLoop(
+            pulse,
+            bpm * 1.25,
+            filt as unknown as GainNode,
+            "square",
+            0.06,
+            generation
+          );
+        }
+      },
+      60
+    );
+  }
+
+  // ARCEUS is the true final-boss arrangement.
+  if (
+    bossId ===
+      "arceus"
+  ) {
+    scheduleArceusFinalLayers(
+      filt as unknown as GainNode,
+      bpm,
+      stage,
+      generation
+    );
+  }
+
+  // Cateus gets a unique celestial/cosmic arrangement on top of
+  // his base theme, with more layers unlocked every phase.
+  if (
+    bossId ===
+      "cateus"
+  ) {
+    scheduleCateusCelestialLayers(
+      filt as unknown as GainNode,
+      bpm,
+      stage,
+      generation
+    );
+  }
+
+  // Calamitas remains the most layered theme in the game.
+  if (
+    bossId ===
+      "calamitas"
+  ) {
+    setTimeout(
+      () => {
+        if (
+          musicRunning &&
+          generation ===
+            musicGeneration
+        ) {
+          scheduleLoop(
+            [
+              784,0,932,0,
+              1047,932,0,831
+            ],
+            bpm,
+            filt as unknown as GainNode,
+            "triangle",
+            stage >= 2
+              ? 0.09
+              : 0.07,
+            generation
+          );
+        }
+      },
+      (
+        60 /
+        bpm
+      ) *
+      250
+    );
+  }
+}
+
+export function setBossMusicStage(
+  bossId: string,
+  phaseIndex: number,
+  desperation = false
+) {
+  const stage =
+    desperation
+      ? 4
+      : Math.max(
+          0,
+          Math.min(
+            3,
+            phaseIndex
+          )
+        );
+
+  if (
+    musicRunning &&
+    currentBossId ===
+      bossId &&
+    currentMusicStage ===
+      stage
+  ) {
+    return;
+  }
+
+  playBossTransitionCue(
+    bossId,
+    stage
+  );
+
+  startBossMusic(
+    bossId,
+    stage
+  );
 }
 
 export function stopBossMusic() {
-  const c = getCtx();
-  // Fade out
-  if (masterGain && musicNodes.length) {
-    const fadeGain = musicNodes.find(n => n instanceof GainNode && (n as GainNode).gain.value > 0.01) as GainNode | undefined;
-  }
   stopMusic();
 }
 
