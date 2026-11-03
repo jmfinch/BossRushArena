@@ -2644,8 +2644,33 @@ if (screen === "skins") {
         {/* Boss Rush Banner */}
         <button
           onClick={startBossRush}
-          className="mb-8 relative group cursor-pointer border-0 bg-transparent p-0"
+          className="mb-8 relative isolate group cursor-pointer border-0 bg-transparent p-0"
         >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-8 -top-7 h-[130px] -z-10 rounded-full"
+            style={{
+              background: "radial-gradient(ellipse, rgba(76,29,149,0.65) 0%, rgba(15,23,42,0.3) 50%, transparent 72%)",
+            }}
+          >
+            {Array.from({ length: 32 }, (_, i) => (
+              <span
+                key={i}
+                className="absolute rounded-full"
+                style={{
+                  left: `${(i * 37 + 3) % 100}%`,
+                  top: `${(i * 53 + 7) % 100}%`,
+                  width: i % 5 === 0 ? 4 : 2,
+                  height: i % 5 === 0 ? 4 : 2,
+                  background: i % 3 === 0 ? "#c4b5fd" : "#fff",
+                  opacity: 0.45 + (i % 4) * 0.18,
+                  boxShadow: i % 5 === 0
+                    ? "0 0 6px 2px rgba(196,181,253,0.8)"
+                    : "0 0 3px rgba(255,255,255,0.7)",
+                }}
+              />
+            ))}
+          </span>
           <div
             className="px-10 py-4 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[40px]"
             style={{
