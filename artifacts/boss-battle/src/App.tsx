@@ -2648,11 +2648,21 @@ if (screen === "skins") {
           onClick={startBossRush}
           className="mb-8 relative isolate group cursor-pointer border-0 bg-transparent p-0"
         >
+          <div
+            className="relative isolate overflow-hidden px-10 py-4 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[40px]"
+            style={{
+              background: "linear-gradient(90deg, #7c3aed, #db2777, #7c3aed)",
+              backgroundSize: "200% 100%",
+              boxShadow: "0 0 40px rgba(167,139,250,0.5), 0 0 80px rgba(167,139,250,0.2)",
+              color: "#fff",
+              letterSpacing: "0.2em",
+            }}
+          >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-8 -top-7 h-[130px] -z-10 rounded-full"
+            className="pointer-events-none absolute inset-0"
             style={{
-              background: "radial-gradient(ellipse, rgba(76,29,149,0.65) 0%, rgba(15,23,42,0.3) 50%, transparent 72%)",
+              background: "radial-gradient(ellipse at 50% 100%, rgba(192,132,252,0.3), transparent 75%)",
             }}
           >
             {Array.from({ length: 32 }, (_, i) => (
@@ -2673,16 +2683,8 @@ if (screen === "skins") {
               />
             ))}
           </span>
-          <div
-            className="px-10 py-4 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[40px]"
-            style={{
-              background: "linear-gradient(90deg, #7c3aed, #db2777, #7c3aed)",
-              backgroundSize: "200% 100%",
-              boxShadow: "0 0 40px rgba(167,139,250,0.5), 0 0 80px rgba(167,139,250,0.2)",
-              color: "#fff",
-              letterSpacing: "0.2em",
-            }}
-          >⚔BOSS RUSH⚔</div>
+            <span className="relative z-10" style={{ textShadow: "0 2px 8px rgba(15,23,42,0.8)" }}>⚔BOSS RUSH⚔</span>
+          </div>
           <div className="text-center mt-1 text-xs font-mono text-purple-300 opacity-70">
             Fight all {FULL_BOSS_RUSH.length} bosses in sequence — health carries over!
           </div>
