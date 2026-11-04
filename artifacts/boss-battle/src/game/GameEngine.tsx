@@ -1,3 +1,4 @@
+import type { BattleResult } from "./battleProgress";
 import { WEAPONS, BOW_CAPACITY, tickBow, spendArrow, createWeaponAttack } from "./weapons";
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { Player, BossState, Projectile, FloatingText, WeaponType, PlayerSkin, } from "./types";
@@ -109,6 +110,7 @@ interface Props {
   bossIndex: number;
   totalBosses: number;
   onVictory: (finalHp?: number) => void;
+  onBattleResult?: (result: BattleResult) => void;
   onGameOver: () => void;
   onExit: () => void;
   playerHp?: number;
@@ -241,6 +243,7 @@ export default function GameEngine({
   bossIndex,
   totalBosses,
   onVictory,
+  onBattleResult,
   onGameOver,
   onExit,
   playerHp,
@@ -255,6 +258,10 @@ export default function GameEngine({
   const hazardFrameRef = useRef<number>(0);
   const abilityWasDownRef = useRef(false);
   const abilityCooldownRef = useRef(0);
+  const battleStatsRef = useRef({ elapsedMs: 0, damageTaken: 0 });
+  const finishedResultRef = useRef<BattleResult | null>(null);
+  const resultCallbackRef = useRef(onBattleResult);
+  useEffect(() => { resultCallbackRef.current = onBattleResult; }, [onBattleResult]);
   const swordSwingRef = useRef(0);
   const bowRef = useRef({ arrows: BOW_CAPACITY, reloadFrames: 0 });
 
@@ -639,6 +646,20 @@ export default function GameEngine({
     let previousFrameTime = performance.now();
     let elapsedFrameMs = 1000 / 60;
 
+    function trackHealth(previous: number, next: number): number {
+      if (!finishedResultRef.current) battleStatsRef.current.damageTaken += Math.max(0, previous - next);
+      return next;
+    }
+    function battleResult(won: boolean): BattleResult {
+      return {
+        bossId: bossDef.id, bossName: bossDef.name, weapon,
+        ...battleStatsRef.current, won,
+        assisted: cheatSettings.damageMultiplier !== 1 || cheatSettings.speedMultiplier !== 1 ||
+          cheatSettings.healthMultiplier !== 1 || cheatSettings.flying ||
+          cheatSettings.noCooldowns || cheatSettings.godMode,
+      };
+    }
+
     function updatePlayer() {
       const p = playerRef.current;
       const k = keysRef.current;
@@ -749,7 +770,7 @@ export default function GameEngine({
           p.pos.y > CANVAS_H
         ) {
           // Take 40 damage
-          p.hp = Math.max(0, p.hp - 40);
+          p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 40)));
 
           // Prevent immediate extra damage
           p.iframes = 60;
@@ -890,14 +911,13 @@ export default function GameEngine({
         p.hp < p.maxHp &&
         p.hp > 0
       ) {
-        p.hp =
-          Math.min(
+        p.hp = trackHealth(p.hp, (Math.min(
             p.maxHp,
             p.hp +
             1 +
             playerUpgrades
               .regenBonus
-          );
+          )));
       }
 
       if (p.hp < prevPlayerHpRef.current) playPlayerHit();
@@ -908,7 +928,7 @@ export default function GameEngine({
         const tickInterval = p.status.type === "burn" ? 30 : 20;
         if (p.status.damagePerFrame && frame % tickInterval === 0) {
           const dmg = p.status.damagePerFrame;
-          p.hp = Math.max(0, p.hp - dmg);
+          p.hp = trackHealth(p.hp, (Math.max(0, p.hp - dmg)));
           floatingTextsRef.current.push({
             id: nextFtId++,
             x: p.pos.x + p.w / 2 + (Math.random() - 0.5) * 20,
@@ -922,7 +942,7 @@ export default function GameEngine({
       }
 
       if (cheatSettings.godMode) {
-        p.hp = p.maxHp;
+        p.hp = trackHealth(p.hp, (p.maxHp));
 
         // God Mode should NOT use normal hit i-frames.
         // drawPlayer() intentionally blinks/hides the player during i-frames,
@@ -1242,7 +1262,7 @@ if (
             const playerNearGround = player.pos.y + player.h > FLOOR_Y - 130;
             const ringDistance = Math.abs(player.pos.x + player.w / 2 - sw.x) - sw.radius;
             if (playerNearGround && player.iframes <= 0 && Math.abs(ringDistance) < 34) {
-              player.hp = Math.max(0, player.hp - 30);
+              player.hp = trackHealth(player.hp, (Math.max(0, player.hp - 30)));
               player.iframes = 50;
             }
             if (sw.radius >= sw.maxRadius) {
@@ -1301,7 +1321,7 @@ if (
               const playerCX = player.pos.x + player.w / 2;
               const distFromRing = Math.abs(playerCX - sw.x) - sw.radius;
               if (Math.abs(distFromRing) < 32) {
-                player.hp = Math.max(0, player.hp - 50);
+                player.hp = trackHealth(player.hp, (Math.max(0, player.hp - 50)));
                 player.iframes = 50;
                 playPlayerHit();
               }
@@ -1374,7 +1394,7 @@ if (
         const playerFeetY = player.pos.y + player.h;
         const isOnFloor = Math.abs(playerFeetY - FLOOR_Y) < 4;
         if (isOnFloor && frameRef.current % 12 === 0 && player.iframes <= 0) {
-          player.hp = Math.max(0, player.hp - 1);
+          player.hp = trackHealth(player.hp, (Math.max(0, player.hp - 1)));
         }
       }
 
@@ -1534,7 +1554,7 @@ else {
               sw2.radius += 8;
               if (player.onGround && player.iframes <= 0) {
                 const distR = Math.abs((player.pos.x + player.w / 2) - sw2.x) - sw2.radius;
-                if (Math.abs(distR) < 36) { player.hp = Math.max(0, player.hp - 40); player.iframes = 50; }
+                if (Math.abs(distR) < 36) { player.hp = trackHealth(player.hp, (Math.max(0, player.hp - 40))); player.iframes = 50; }
               }
               if (sw2.radius >= sw2.maxRadius) { boss.state.shockwave = null; boss.state.ukkoSlamPhase = "ascend"; boss.state.ukkoSlamTimer = 0; }
             }
@@ -1905,7 +1925,7 @@ else {
         if (p.fromBoss && player.iframes <= 0) {
           const px = player.pos.x + player.w / 2, py = player.pos.y + player.h / 2;
           if (Math.hypot(p.pos.x - px, p.pos.y - py) < player.w / 2 + p.radius) {
-            player.hp = Math.max(0, player.hp - p.damage); player.iframes = 40;
+            player.hp = trackHealth(player.hp, (Math.max(0, player.hp - p.damage))); player.iframes = 40;
             floatingTextsRef.current.push({
               id: nextFtId++,
               x: px + (Math.random() - 0.5) * 20,
@@ -2952,6 +2972,7 @@ if (
 
 // ── Normal fight ─────────────────────────────────────────────────
 const hazardFrame = hazardFrameRef.current++;
+if (boss.hp > 0) battleStatsRef.current.elapsedMs += elapsedFrameMs;
 updatePlayer();
 const p = player;
 
@@ -2995,7 +3016,7 @@ if (boss.def.arena === "desert") {
       exposure >= 120 &&
       !boss.state.quicksandDamageTaken
     ) {
-      p.hp = Math.max(0, p.hp - 35);
+      p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 35)));
       p.iframes = Math.max(p.iframes, 45);
 
       floatingTextsRef.current.push({
@@ -3070,7 +3091,7 @@ if (boss.def.arena === "volcano") {
       hitByEruption &&
       !boss.state.volcanoHazardHit
     ) {
-      p.hp = Math.max(0, p.hp - 25);
+      p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 25)));
       p.iframes = Math.max(p.iframes, 50);
 
       floatingTextsRef.current.push({
@@ -3114,7 +3135,7 @@ if (boss.def.arena === "swamp") {
 
     // Every 1.5 seconds in the water
     if (exposure >= 90) {
-      p.hp = Math.max(0, p.hp - 8);
+      p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 8)));
       p.iframes = Math.max(p.iframes, 20);
 
       floatingTextsRef.current.push({
@@ -3242,7 +3263,7 @@ if (boss.def.arena === "witch_tower_top") {
 
     // 10 damage every full second spent inside gas
     if ((boss.state.plagueGasExposure as number) >= 60) {
-      p.hp = Math.max(0, p.hp - 10);
+      p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 10)));
 
       boss.state.plagueGasExposure = 0;
 
@@ -3303,7 +3324,7 @@ if (boss.def.arena === "blizzard_peak") {
     !inCave &&
     hazardFrame % 60 === 0
   ) {
-    p.hp = Math.max(0, p.hp - 10);
+    p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 10)));
 
     floatingTextsRef.current.push({
       id: nextFtId++,
@@ -3329,8 +3350,7 @@ if (!bossPausedByBlizzardShelter) {
 updateProjectiles();
 
 if (cheatSettings.godMode) {
-  player.hp =
-    player.maxHp;
+  player.hp = trackHealth(player.hp, (player.maxHp));
 
   // Clear hit i-frames before drawing so God Mode never triggers
   // the normal damage-flash invisibility effect.
@@ -3345,6 +3365,7 @@ draw();
         boss.hp <= 0 &&
         boss.deathTimer === 0
       ) {
+        finishedResultRef.current = battleResult(true);
         boss.deathTimer = 1;
 
         // Freeze the boss and stop any unfinished attack.
@@ -3426,6 +3447,7 @@ draw();
           player.hp
         );
 
+        resultCallbackRef.current?.(finishedResultRef.current ?? battleResult(true));
         onVictory(
           player.hp
         );
@@ -3441,7 +3463,7 @@ draw();
           overlayRef.current = { text: "DEFEATED!", sub: "You fell in battle...", timer: 120 };
           stopBossMusic();
         }
-        if (frame > 120) { doneRef.current = true; onGameOver(); return; }
+        if (frame > 120) { doneRef.current = true; resultCallbackRef.current?.(battleResult(false)); onGameOver(); return; }
       }
 
       frameRef.current++;

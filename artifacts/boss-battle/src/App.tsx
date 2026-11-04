@@ -1,3 +1,6 @@
+import BattleSummary from "./game/BattleSummary";
+import { PROGRESS_KEY, readProgress, recordClear, formatBattleTime } from "./game/battleProgress";
+import type { BattleResult, Progress } from "./game/battleProgress";
 import { WEAPONS } from "./game/weapons";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import GameEngine from "./game/GameEngine";
@@ -221,6 +224,20 @@ export default function App() {
 }
 
 function GameApp() {
+  const [lastBattle, setLastBattle] = useState<BattleResult | null>(null);
+  const [mastery, setMastery] = useState<Progress>(() => {
+    try { return readProgress(window.localStorage.getItem(PROGRESS_KEY)); } catch { return {}; }
+  });
+  const [masterySaved, setMasterySaved] = useState(true);
+  useEffect(() => {
+    try { window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(mastery)); setMasterySaved(true); }
+    catch { setMasterySaved(false); }
+  }, [mastery]);
+  const handleBattleResult = useCallback((result: BattleResult) => {
+    setLastBattle(result);
+    setMastery(previous => recordClear(previous, result));
+  }, []);
+
   const [screen, setScreen] = useState<Screen>("menu");
 
   const [arceusUnlocked, setArceusUnlocked] =
@@ -880,6 +897,7 @@ const handleEndlessGameOver = useCallback(() => {
           touchAction: "none",
         }}>
           <GameEngine
+            onBattleResult={handleBattleResult}
             key={selectedBoss.id}
             bossDef={selectedBoss}
             weapon={weapon}
@@ -908,6 +926,7 @@ const handleEndlessGameOver = useCallback(() => {
           touchAction: "none",
         }}>
           <GameEngine
+            onBattleResult={handleBattleResult}
             key={`rush-${rushIndex}`}
             bossDef={boss}
             weapon={weapon}
@@ -1016,6 +1035,7 @@ if (screen === "rush_upgrade") {
           >
             HP: {rushHp} / {maxHp} · Upgrade carries through the rest of this Boss Rush
           </p>
+          <details className="mt-3 text-sm"><summary className="cursor-pointer text-purple-200">Last boss stats</summary><div className="flex justify-center"><BattleSummary result={lastBattle} /></div></details>
         </div>
 
         <div
@@ -2009,6 +2029,7 @@ if (screen === "skins") {
           >
             BOSS RUSH COMPLETE
           </h1>
+          <div className="flex justify-center"><BattleSummary result={lastBattle} /></div>
 
           <div
             style={{
@@ -2567,6 +2588,7 @@ if (screen === "skins") {
           }}
         >
           <GameEngine
+            onBattleResult={handleBattleResult}
             key={`endless-${endlessDefeated}-${endlessBoss.id}`}
             bossDef={endlessBoss}
             weapon={weapon}
@@ -2609,6 +2631,7 @@ if (screen === "skins") {
         >
           ENDLESS RUN OVER
         </div>
+        <BattleSummary result={lastBattle} />
 
         <div
           style={{
@@ -3150,6 +3173,16 @@ if (screen === "skins") {
   </div>
 )}
 
+        {screen === "menu" && (
+          <div className="flex w-full flex-col items-center">
+            <BattleSummary result={lastBattle} />
+            <p className="mb-4 max-w-lg text-center text-xs text-slate-400">
+              ★ Clean Clear: win without cheats · ◆ Flawless: win without taking damage.
+              {masterySaved ? " Mastery saves in this browser." : " Saving is unavailable; mastery lasts for this session."}
+            </p>
+          </div>
+        )}
+
         {/* Boss Grid */}
         {screen === "menu" && (
           <>
@@ -3192,6 +3225,12 @@ if (screen === "skins") {
                         {boss.id === "calamitas" ? `FINAL BOSS • ${boss.subtitle}` : boss.subtitle}
                       </div>
                       <p className="text-xs text-slate-400 leading-relaxed mb-3">{boss.lore}</p>
+                      {mastery[boss.id] && (
+                        <div className="mb-3 text-xs text-amber-200">
+                          ★ Clean Clear {mastery[boss.id].flawless ? " · ◆ Flawless" : ""}
+                          <div className="mt-1 text-slate-400">{mastery[boss.id].clears} clears · Best {formatBattleTime(mastery[boss.id].bestMs ?? 0)}</div>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2">
                         <div className="flex-1 h-1.5 rounded-full bg-slate-700">
                           <div
@@ -3760,6 +3799,7 @@ if (screen === "skins") {
               VICTORY!
             </div>
             <p className="text-slate-300 text-xl font-mono">The boss has been defeated!</p>
+            <BattleSummary result={lastBattle} />
             <div className="flex gap-4">
               <button
                 className="px-8 py-3 rounded-lg font-bold text-black text-lg cursor-pointer border-0"
@@ -3795,6 +3835,7 @@ if (screen === "skins") {
               GAME OVER
             </div>
             <p className="text-slate-300 text-xl font-mono">You were defeated in battle.</p>
+            <BattleSummary result={lastBattle} />
             <div className="flex gap-4">
               <button
                 className="px-8 py-3 rounded-lg font-bold text-white text-lg cursor-pointer border-0"
