@@ -1,5 +1,5 @@
 export type GameScreen = "menu" | "select" | "fight" | "bossrush" | "victory" | "gameover";
-export type WeaponType = "sword" | "hand_cannon";
+export type WeaponType = "sword" | "hand_cannon" | "daggers" | "greatsword" | "spear" | "bow" | "staff";
 
 export type PlayerSkin =
   | "default"
@@ -40,7 +40,10 @@ export interface Projectile {
     | "slash"
     | "great_slash"
     | "big_orb"
-    | "maledictus_blade";
+    | "maledictus_blade"
+    | "arrow"
+    | "spear"
+    | "magic";
   // Minion support: projectiles with minionHp act as enemies with their own HP
   minionHp?: number;
   minionMaxHp?: number;

@@ -4462,6 +4462,40 @@ export function drawProjectile(
   ctx.shadowColor = p.color;
   ctx.shadowBlur = 12;
 
+  if (p.type === "arrow" || p.type === "spear") {
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.rotate(Math.atan2(p.vel.y, p.vel.x));
+    const length = p.type === "spear" ? 40 : 26;
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = p.type === "spear" ? 4 : 2;
+    ctx.beginPath(); ctx.moveTo(-length, 0); ctx.lineTo(7, 0); ctx.stroke();
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(2, -5); ctx.lineTo(2, 5); ctx.closePath(); ctx.fill();
+    if (p.type === "arrow") {
+      ctx.strokeStyle = p.color;
+      ctx.beginPath(); ctx.moveTo(-length, -5); ctx.lineTo(-length + 8, 0); ctx.lineTo(-length, 5); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+  if (p.type === "magic") {
+    ctx.translate(p.pos.x, p.pos.y);
+    ctx.rotate(frame * 0.13);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      const radius = i % 2 ? p.radius * 0.45 : p.radius;
+      if (i === 0) ctx.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      else ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(0, 0, p.radius * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   // ── Arceus golden minion ────────────────────────────────────────
   if (
     p.minionHp !== undefined &&
@@ -8226,7 +8260,7 @@ ctx.fillStyle = bodyGrad;
   // Equipped weapon
   const handX = facing === 1 ? pos.x + w : pos.x;
   const handY = pos.y + h * 0.58;
-  if (weapon === "sword") {
+  if (weapon === "sword" || weapon === "greatsword" || weapon === "daggers") {
     const swinging = swordSwingFrames > 0;
     const swingProgress = swinging ? 1 - swordSwingFrames / 18 : 0;
     const swordAngle = facing === 1
@@ -8237,7 +8271,7 @@ ctx.fillStyle = bodyGrad;
   ctx,
   handX,
   handY,
-  swinging ? 0.34 : 0.30,
+  (swinging ? 0.34 : 0.30) * (weapon === "greatsword" ? 1.65 : weapon === "daggers" ? 0.6 : 1),
   swordAngle + Math.PI / 2
  );
 
@@ -8253,6 +8287,22 @@ ctx.fillStyle = bodyGrad;
       ctx.arc(handX, handY, 30, start, end, facing === -1);
       ctx.stroke();
     }
+  } else if (weapon === "spear") {
+    ctx.strokeStyle = "#a16207"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(handX - facing * 14, handY + 5); ctx.lineTo(handX + facing * 48, handY - 4); ctx.stroke();
+    ctx.fillStyle = "#5eead4";
+    ctx.beginPath(); ctx.moveTo(handX + facing * 60, handY - 6); ctx.lineTo(handX + facing * 44, handY - 11); ctx.lineTo(handX + facing * 46, handY + 2); ctx.closePath(); ctx.fill();
+  } else if (weapon === "bow") {
+    ctx.save(); ctx.translate(handX + facing * 8, handY); ctx.scale(facing, 1);
+    ctx.strokeStyle = "#a16207"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, -23); ctx.quadraticCurveTo(25, 0, 0, 23); ctx.stroke();
+    ctx.strokeStyle = "#fef3c7"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, -23); ctx.lineTo(-5, 0); ctx.lineTo(0, 23); ctx.stroke(); ctx.restore();
+  } else if (weapon === "staff") {
+    ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(handX, handY + 18); ctx.lineTo(handX + facing * 12, handY - 27); ctx.stroke();
+    ctx.fillStyle = "#f0abfc"; ctx.shadowColor = "#e879f9"; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(handX + facing * 12, handY - 29, 7, 0, Math.PI * 2); ctx.fill();
   } else {
     ctx.fillStyle = "#334155";
     ctx.shadowColor = "#38bdf8";

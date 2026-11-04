@@ -1,3 +1,4 @@
+import { WEAPONS } from "./game/weapons";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import GameEngine from "./game/GameEngine";
 import { ALL_BOSSES } from "./game/bosses";
@@ -2904,21 +2905,18 @@ if (screen === "skins") {
           <div className="text-xs font-mono tracking-widest text-slate-400 opacity-80">
             — CHOOSE YOUR WEAPON —
           </div>
-          <div className="flex gap-3">
-            {([
-              { id: "sword" as const, icon: "⚔️", name: "Sword", detail: "10 damage • Great Slash: 50" },
-              { id: "hand_cannon" as const, icon: "🔫", name: "Hand Cannon", detail: "10 damage • Big Shot: 50" },
-            ]).map((choice) => {
-              const selected = weapon === choice.id;
-              const accent = choice.id === "sword" ? "#fbbf24" : "#38bdf8";
+          <div className="grid w-full max-w-5xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {(Object.entries(WEAPONS) as [WeaponType, (typeof WEAPONS)[WeaponType]][]).map(([id, choice]) => {
+              const selected = weapon === id;
+              const accent = choice.accent;
               return (
                 <button
-                  key={choice.id}
+                  key={id}
                   type="button"
-                  onClick={() => setWeapon(choice.id)}
+                  onClick={() => setWeapon(id)}
                   className="group rounded-xl px-5 py-3 text-left transition-all duration-200"
                   style={{
-                    minWidth: 210,
+                    minWidth: 0,
                     color: "#f8fafc",
                     background: selected ? `${accent}22` : "rgba(255,255,255,0.04)",
                     border: `1.5px solid ${selected ? accent : "rgba(255,255,255,0.12)"}`,

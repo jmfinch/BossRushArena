@@ -1,3 +1,4 @@
+import { WEAPONS, BOW_CAPACITY, tickBow, spendArrow, createWeaponAttack } from "./weapons";
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { Player, BossState, Projectile, FloatingText, WeaponType, PlayerSkin, } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
@@ -255,6 +256,7 @@ export default function GameEngine({
   const abilityWasDownRef = useRef(false);
   const abilityCooldownRef = useRef(0);
   const swordSwingRef = useRef(0);
+  const bowRef = useRef({ arrows: BOW_CAPACITY, reloadFrames: 0 });
 
   const playerRef = useRef<Player>({
     pos:
@@ -634,11 +636,15 @@ export default function GameEngine({
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
 
+    let previousFrameTime = performance.now();
+    let elapsedFrameMs = 1000 / 60;
+
     function updatePlayer() {
       const p = playerRef.current;
       const k = keysRef.current;
       const frame = frameRef.current;
       if (swordSwingRef.current > 0) swordSwingRef.current--;
+      tickBow(bowRef.current, elapsedFrameMs);
 
       const upgradedPlayerSpeed =
         PLAYER_SPEED *
@@ -790,14 +796,14 @@ export default function GameEngine({
 
       // Normal weapon attack. Boss Rush upgrades can improve both
       // weapons without changing the base damage constant.
-      if (k.shoot && p.shootCooldown <= 0 && !inBlizzardShelter) {
+      if (k.shoot && p.shootCooldown <= 0 && !inBlizzardShelter && (weapon !== "bow" || spendArrow(bowRef.current))) {
         p.shootCooldown =
           cheatSettings.noCooldowns
             ? 0
             : Math.max(
                 3,
                 Math.round(
-                  SHOOT_COOLDOWN *
+                  WEAPONS[weapon].cooldown *
                   playerUpgrades
                     .shootCooldownMultiplier
                 )
@@ -825,28 +831,16 @@ export default function GameEngine({
                 .damageMultiplier
             )
           );
-        if (weapon === "sword") {
-          swordSwingRef.current = 12;
-          projectilesRef.current.push({
-            id: pid(),
-            pos: { x: p.pos.x + p.w / 2 + p.facing * 30, y: p.pos.y + p.h / 2 },
-            vel: { x: p.facing, y: 0 },
-            radius: 28, damage: normalAttackDamage, color: "#fef3c7", fromBoss: false, life: 3, type: "slash",
-          });
-        } else {
-          projectilesRef.current.push({
-            id: pid(),
-            pos: { x: p.pos.x + (p.facing === 1 ? p.w : 0), y: p.pos.y + p.h / 2 },
-            vel: { x: PLAYER_BULLET_SPEED * p.facing, y: 0 },
-            radius: 6, damage: normalAttackDamage, color: "#a5f3fc", fromBoss: false, life: 120, type: "normal",
-          });
-        }
+        if (["sword", "daggers", "greatsword", "spear"].includes(weapon)) swordSwingRef.current = 12;
+        projectilesRef.current.push(...createWeaponAttack(
+          weapon, p, Math.round(normalAttackDamage * WEAPONS[weapon].damage / 10), false, pid
+        ));
         playPlayerShoot();
       }
       if (p.shootCooldown > 0) p.shootCooldown--;
 
       // X ability: one activation per key press, with a short cooldown.
-      if (abilityPressed && abilityCooldownRef.current <= 0 && !inBlizzardShelter) {
+      if (abilityPressed && abilityCooldownRef.current <= 0 && !inBlizzardShelter && (weapon !== "bow" || spendArrow(bowRef.current))) {
         abilityCooldownRef.current =
           cheatSettings.noCooldowns
             ? 0
@@ -879,25 +873,13 @@ export default function GameEngine({
                 .damageMultiplier
             )
           );
-        if (weapon === "sword") {
-          swordSwingRef.current = 18;
-          p.vel.x = p.facing * 14;
+        if (["sword", "daggers", "greatsword", "spear"].includes(weapon)) swordSwingRef.current = 18;
+        if (weapon === "sword" || weapon === "daggers") {
+          p.vel.x = p.facing * (weapon === "daggers" ? 18 : 14);
           p.vel.y = Math.min(p.vel.y, -2);
-          projectilesRef.current.push({
-            id: pid(),
-            pos: { x: p.pos.x + p.w / 2 + p.facing * 38, y: p.pos.y + p.h / 2 },
-            vel: { x: p.facing * 15, y: 0 },
-            radius: 34, damage: abilityDamage, color: "#fbbf24", fromBoss: false, life: 18, type: "great_slash",
-          });
-        } else {
-          projectilesRef.current.push({
-            id: pid(),
-            pos: { x: p.pos.x + (p.facing === 1 ? p.w + 4 : -4), y: p.pos.y + p.h / 2 },
-            vel: { x: PLAYER_BULLET_SPEED * 1.35 * p.facing, y: 0 },
-            radius: 17, damage: abilityDamage, color: "#f59e0b", fromBoss: false, life: 120, type: "big_orb",
-          });
-          playPlayerShoot();
         }
+        projectilesRef.current.push(...createWeaponAttack(weapon, p, abilityDamage, true, pid));
+        playPlayerShoot();
       }
 
       if (p.iframes > 0) p.iframes--;
@@ -2725,6 +2707,22 @@ else if (
       // HUD
       drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
 
+      if (weapon === "bow") {
+        const ammo = bowRef.current;
+        ctx.save();
+        ctx.font = "bold 18px monospace";
+        ctx.textAlign = "center";
+        const label = ammo.reloadFrames > 0
+          ? "RELOADING " + (ammo.reloadFrames / 60).toFixed(1) + "s"
+          : "ARROWS " + ammo.arrows + " / " + BOW_CAPACITY;
+        const labelWidth = ctx.measureText(label).width + 24;
+        ctx.fillStyle = "rgba(2,6,23,0.85)";
+        ctx.fillRect((CANVAS_W - labelWidth) / 2, CANVAS_H - 38, labelWidth, 30);
+        ctx.fillStyle = ammo.reloadFrames > 0 ? "#fde047" : "#d9f99d";
+        ctx.fillText(label, CANVAS_W / 2, CANVAS_H - 17);
+        ctx.restore();
+      }
+
       // Phase flash
       if (boss.iframes > 0 && boss.hp > 0) {
         ctx.save();
@@ -2767,6 +2765,9 @@ else if (
     }
 
     function gameLoop() {
+      const now = performance.now();
+      elapsedFrameMs = Math.min(100, Math.max(0, now - previousFrameTime));
+      previousFrameTime = now;
       if (doneRef.current) return;
       if (pausedRef.current) {
         animRef.current = requestAnimationFrame(gameLoop);
