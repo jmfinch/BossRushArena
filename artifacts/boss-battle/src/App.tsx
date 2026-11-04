@@ -169,7 +169,7 @@ export default function App() {
   const [introStage, setIntroStage] = useState<"intro" | "reveal" | "done">("intro");
 
   useEffect(() => {
-    const revealTimer = window.setTimeout(() => setIntroStage("reveal"), 11000);
+    const revealTimer = window.setTimeout(() => setIntroStage(stage => stage === "intro" ? "reveal" : stage), 11000);
     const finishTimer = window.setTimeout(() => setIntroStage("done"), 12000);
     return () => {
       window.clearTimeout(revealTimer);
@@ -183,7 +183,7 @@ export default function App() {
       {introStage !== "done" && (
         <div
           className="fixed inset-0 flex items-center justify-center overflow-hidden"
-          role="status"
+          role="region"
           aria-label="Chipy Studios presents Boss Rush Arena"
           style={{
             zIndex: 100000,
@@ -192,6 +192,13 @@ export default function App() {
             pointerEvents: "auto",
           }}
         >
+          <button
+            type="button"
+            onClick={() => setIntroStage("done")}
+            className="absolute bottom-4 right-4 z-10 min-h-11 rounded-lg border border-slate-500 bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            Skip Intro
+          </button>
           <style>{`
             @keyframes chipy-startup-screen {
               0%, 83.333% { background: #000; opacity: 1; }
