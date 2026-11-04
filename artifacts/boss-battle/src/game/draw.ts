@@ -1,3 +1,4 @@
+import { getTerrainTheme } from "./terrainThemes";
 import { BossState, Player, Projectile, WeaponType, PlayerSkin } from "./types";
 import { CANVAS_W, CANVAS_H, FLOOR_Y, PLATFORMS } from "./constants";
 import { ALL_BOSSES } from "./bosses";
@@ -8071,30 +8072,89 @@ export function drawBomb(ctx: CanvasRenderingContext2D, x: number, y: number, fr
   ctx.restore();
 }
 
-export function drawPlatforms(ctx: CanvasRenderingContext2D) {
-  // Floor
+export function drawPlatforms(ctx: CanvasRenderingContext2D, boss?: BossState, frame = 0) {
+  const theme = getTerrainTheme(boss?.def);
+  ctx.save();
   const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
-  floorGrad.addColorStop(0, "#2a1a3a");
-  floorGrad.addColorStop(1, "#0d0817");
+  floorGrad.addColorStop(0, theme.ground);
+  floorGrad.addColorStop(1, theme.deep);
   ctx.fillStyle = floorGrad;
   ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
 
-  ctx.fillStyle = "#7c3aed";
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 4);
-
-  // Platforms
-  for (const p of PLATFORMS) {
-    const pGrad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
-    pGrad.addColorStop(0, "#5b21b6");
-    pGrad.addColorStop(1, "#2d1b69");
-    ctx.fillStyle = pGrad;
-    ctx.beginPath();
-    ctx.roundRect(p.x, p.y, p.w, p.h, 4);
-    ctx.fill();
-    ctx.strokeStyle = "#7c3aed";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+  // Material details remain below the collision surface.
+  ctx.strokeStyle = theme.edge;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.22;
+  if (theme.material === "sand" || theme.material === "roots") {
+    for (let i = 0; i < 22; i++) {
+      const x = i * 47;
+      const y = FLOOR_Y + 15 + (i * 17) % 57;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 18, y - 7, x + 40, y + 2); ctx.stroke();
+    }
+  } else if (theme.material === "metal") {
+    for (let x = 0; x < CANVAS_W; x += 80) {
+      ctx.strokeRect(x + 3, FLOOR_Y + 10, 72, 56);
+      ctx.fillStyle = theme.edge;
+      ctx.fillRect(x + 10, FLOOR_Y + 18, 3, 3);
+      ctx.fillRect(x + 65, FLOOR_Y + 54, 3, 3);
+    }
+  } else if (theme.material === "honey") {
+    for (let i = 0; i < 35; i++) {
+      const x = (i % 18) * 56 + (i >= 18 ? 28 : 0);
+      const y = FLOOR_Y + 19 + Math.floor(i / 18) * 36;
+      ctx.beginPath();
+      for (let j = 0; j < 6; j++) {
+        const a = j * Math.PI / 3;
+        if (j === 0) ctx.moveTo(x + Math.cos(a) * 22, y + Math.sin(a) * 18);
+        else ctx.lineTo(x + Math.cos(a) * 22, y + Math.sin(a) * 18);
+      }
+      ctx.closePath(); ctx.stroke();
+    }
+  } else {
+    for (let i = 0; i < 20; i++) {
+      const x = i * 53;
+      ctx.beginPath(); ctx.moveTo(x, FLOOR_Y + 6);
+      ctx.lineTo(x + 14, FLOOR_Y + 28);
+      ctx.lineTo(x + 4, FLOOR_Y + 40); ctx.stroke();
+    }
   }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = theme.edge;
+  ctx.fillRect(0, FLOOR_Y, CANVAS_W, theme.material === "snow" ? 6 : 3);
+  if (theme.material === "lava") {
+    ctx.globalAlpha = 0.55 + Math.sin(frame * 0.04) * 0.15;
+    ctx.strokeStyle = theme.edge; ctx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      const x = i * 87 + 12;
+      ctx.beginPath(); ctx.moveTo(x, FLOOR_Y + 12);
+      ctx.lineTo(x + 12, FLOOR_Y + 31);
+      ctx.lineTo(x + 6, FLOOR_Y + 46); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  for (const p of PLATFORMS) {
+    const grad = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+    grad.addColorStop(0, theme.platform); grad.addColorStop(1, theme.deep);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(p.x, p.y, p.w, p.h, theme.material === "cloud" ? 7 : 3); ctx.fill();
+    ctx.strokeStyle = theme.edge; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = theme.edge;
+    ctx.fillRect(p.x + 2, p.y, p.w - 4, theme.material === "snow" ? 4 : 2);
+    ctx.globalAlpha = 0.45;
+    for (let x = p.x + 14; x < p.x + p.w - 8; x += 26) {
+      if (theme.material === "crystal") {
+        ctx.beginPath(); ctx.moveTo(x, p.y + p.h);
+        ctx.lineTo(x + 5, p.y + p.h + 10); ctx.lineTo(x + 10, p.y + p.h); ctx.fill();
+      } else if (theme.material === "roots") {
+        ctx.strokeStyle = theme.edge;
+        ctx.beginPath(); ctx.moveTo(x, p.y + p.h); ctx.lineTo(x - 4, p.y + p.h + 8); ctx.stroke();
+      } else ctx.fillRect(x, p.y + 5, 2, Math.max(2, p.h - 7));
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
 }
 
 export function drawVoidPlatforms(

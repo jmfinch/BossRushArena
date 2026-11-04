@@ -2423,7 +2423,7 @@ else if (
   boss.def.id !== "arceus" &&
   boss.def.arena !== "ocean"
 ) {
-  drawPlatforms(ctx);
+  drawPlatforms(ctx, boss, frame);
 }
 
  // Hazards draw ON TOP of the arena floor
