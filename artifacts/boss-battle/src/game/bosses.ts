@@ -1322,6 +1322,7 @@ export const ALL_BOSSES: BossDefinition[] = [
   maledictus,
   vharos,
   cerberus,
+  satan,
   obliterator,
   calamitas,
 ];

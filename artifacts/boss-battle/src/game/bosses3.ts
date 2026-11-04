@@ -111,7 +111,7 @@ export const cerberus: BossDefinition = {
   maxHp: 600,
   w: 110, h: 90,
   bgGradient: ["#1a0000", "#0d0000"],
-  arena: "hell",
+  arena: "hell_gate",
   phases: [
     {
       hpThreshold: 1.0,
@@ -369,7 +369,7 @@ export const satan: BossDefinition = {
   maxHp: 700,
   w: 90, h: 110,
   bgGradient: ["#1a0000", "#0d0000"],
-  arena: "hell",
+  arena: "hell_throne",
   phases: [
     {
       hpThreshold: 1.0,

@@ -428,6 +428,7 @@ const ignarathDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: num
 
 export const ignarath: BossDefinition = {
   id: "ignarath",
+  arena: "volcano",
   name: "Ignarath",
   subtitle: "Titan of the World's Core",
   lore: "Born from a volcanic eruption that split a continent. Its touch melts steel and its footsteps ignite the ground.",
@@ -890,6 +891,7 @@ const zyxDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) 
 
 export const zyx: BossDefinition = {
   id: "zyx",
+  arena: "hive",
   name: "Zyx",
   subtitle: "Queen of the Hive",
   lore: "An Royal insect queen who has evolved beyond nature's limits. Her hive mind controls every creature in a hundred-mile radius.",
@@ -1053,6 +1055,7 @@ const crystallexDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: n
 
 export const crystallex: BossDefinition = {
   id: "crystallex",
+  arena: "crystal_cavern",
   name: "Crystallex",
   subtitle: "Heart of the Mountain",
   lore: "A living crystalline entity formed over eons in the earth's mantle. Its facets refract light into deadly beams.",
@@ -1206,6 +1209,7 @@ const mirefallDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: num
 
 export const mirefall: BossDefinition = {
   id: "mirefall",
+  arena: "swamp",
   name: "Mirefall",
   subtitle: "Bog Witch of the Swamp",
   lore: "Ancient as the swamp itself. She has cursed kingdoms with plagues, turned rivers to poison, and unmade armies with a whisper.",
@@ -1369,6 +1373,7 @@ const nexusDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number
 
 export const nexus: BossDefinition = {
   id: "nexus",
+  arena: "corrupt_server",
   name: "Nexus",
   subtitle: "Corrupted AI of Malice",
   lore: "The last defense system of a fallen civilization. Its programming corrupted, it now hunts all biological life with cold efficiency.",
@@ -1525,6 +1530,7 @@ const gorgathDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: numb
 
 export const gorgath: BossDefinition = {
   id: "gorgath",
+  arena: "sky_palace_gate",
   name: "Gorgath",
   subtitle: "The Living Tempest",
   lore: "A titan born from the collision of ten storm fronts. Lightning is his heartbeat, thunder his voice. Skies shatter at his approach.",
