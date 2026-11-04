@@ -27,7 +27,24 @@ import {
 } from "./game/cheatSettings";
 import type { CheatSettings } from "./game/cheatSettings";
 
-type Screen = "menu" | "select" | "fight" | "skins" | "cheats" | "bossrush" | "rush_upgrade" | "custom_rush_select" | "victory" | "gameover" | "endless" | "endless_gameover" | "rush_victory" | "exited";
+type Screen = "training" | "menu" | "select" | "fight" | "skins" | "cheats" | "bossrush" | "rush_upgrade" | "custom_rush_select" | "victory" | "gameover" | "endless" | "endless_gameover" | "rush_victory" | "exited";
+
+const TRAINING_DUMMY: BossDefinition = {
+  id: "training_dummy", name: "Training Dummy", subtitle: "Practice target", lore: "",
+  maxHp: 100, w: 52, h: 76, bgGradient: ["#26334b", "#111827"],
+  phases: [{ hpThreshold: 1, speed: 0, color: "#a16207", glowColor: "#fbbf24", attacks: [] }],
+  drawBoss(ctx, { pos }) {
+    ctx.fillStyle = "#713f12";
+    ctx.fillRect(pos.x + 22, pos.y + 40, 8, 36);
+    ctx.fillStyle = "#c69a56";
+    ctx.fillRect(pos.x + 3, pos.y + 22, 46, 36);
+    ctx.fillRect(pos.x + 15, pos.y, 22, 22);
+    ctx.fillStyle = "#9f1239";
+    ctx.beginPath(); ctx.arc(pos.x + 26, pos.y + 40, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath(); ctx.arc(pos.x + 26, pos.y + 40, 5, 0, Math.PI * 2); ctx.fill();
+  },
+};
 
 const FULL_BOSS_RUSH: BossDefinition[] = [
   ...ALL_BOSSES,
@@ -918,6 +935,28 @@ const handleEndlessGameOver = useCallback(() => {
     calamitas: "#dc2626",
     arceus: "#facc15",
   };
+
+  if (screen === "training") {
+    return (
+      <main className="fixed inset-0 flex flex-col items-center overflow-auto bg-slate-950 p-2 text-slate-100">
+        <header className="flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 py-2">
+          <h1 className="font-black text-amber-200">Training Room</h1>
+          <label className="text-sm">Weapon{" "}
+            <select className="rounded bg-slate-800 p-1" value={weapon} onChange={event => setWeapon(event.target.value as WeaponType)}>
+              {Object.entries(WEAPONS).map(([id, info]) => <option key={id} value={id}>{info.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="rounded bg-slate-800 px-3 py-2 text-sm" onClick={() => setScreen("menu")}>Back to Menu</button>
+        </header>
+        <p className="mb-2 text-center text-xs text-slate-300">Try attacks, abilities, and pickups on the dummy. Practice doesn’t count toward records.</p>
+        <div style={{ width: "min(96vw, max(320px, calc((100dvh - 115px) * 1.7778)), 1200px)", maxWidth: "100%", aspectRatio: "16 / 9" }}>
+          <GameEngine key={weapon} training bossDef={TRAINING_DUMMY} weapon={weapon} skin={skin}
+            isBossRush={false} bossIndex={0} totalBosses={1}
+            onVictory={() => {}} onGameOver={() => {}} onExit={() => setScreen("menu")} />
+        </div>
+      </main>
+    );
+  }
 
   if (screen === "fight" && selectedBoss) {
     return (
@@ -2955,6 +2994,9 @@ if (screen === "skins") {
     </div>
   </button>
 </div>
+        <button type="button" onClick={() => setScreen("training")} className="mb-6 rounded-xl border border-amber-400/40 bg-amber-950/50 px-6 py-3 font-black text-amber-200 hover:bg-amber-900">
+          Training Room
+        </button>
         {/* Weapon selector */}
         <div className="mb-7 flex flex-col items-center gap-2">
           <div className="text-xs font-mono tracking-widest text-slate-400 opacity-80">

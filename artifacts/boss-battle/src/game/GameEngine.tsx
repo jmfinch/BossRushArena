@@ -107,6 +107,7 @@ interface Props {
   skin: PlayerSkin;
   isBossRush: boolean;
   isEndless?: boolean;
+  training?: boolean;
   bossIndex: number;
   totalBosses: number;
   onVictory: (finalHp?: number) => void;
@@ -240,6 +241,7 @@ export default function GameEngine({
   skin,
   isBossRush,
   isEndless = false,
+  training = false,
   bossIndex,
   totalBosses,
   onVictory,
@@ -317,8 +319,10 @@ export default function GameEngine({
   const bossRef = useRef<BossState>(createBossState(bossDef));
   const projectilesRef = useRef<Projectile[]>([]);
   const floatingTextsRef = useRef<FloatingText[]>([]);
-  const introTimerRef = useRef(BOSS_INTRO_FRAMES);
-  const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>({ text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
+  const introTimerRef = useRef(training ? 0 : BOSS_INTRO_FRAMES);
+  const boostRef = useRef({ elapsed: 0, next: training ? 1000 : 12000, count: 0, pickup: -1, powerUntil: 0, hasteUntil: 0, healUntil: 0 });
+  const dummyDamage = useRef({ hits: 0, last: 0, total: 0 });
+  const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(training ? null : { text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
   const doneRef = useRef<boolean>(false);
   const prevPlayerHpRef = useRef<number>(playerHp ?? PLAYER_MAX_HP);
   const prevBossHpRef = useRef<number>(bossDef.maxHp);
@@ -824,7 +828,7 @@ export default function GameEngine({
             : Math.max(
                 3,
                 Math.round(
-                  WEAPONS[weapon].cooldown *
+                  (boostRef.current.hasteUntil > boostRef.current.elapsed ? 0.7 : 1) * WEAPONS[weapon].cooldown *
                   playerUpgrades
                     .shootCooldownMultiplier
                 )
@@ -854,7 +858,7 @@ export default function GameEngine({
           );
         if (["sword", "daggers", "greatsword", "spear"].includes(weapon)) swordSwingRef.current = 12;
         projectilesRef.current.push(...createWeaponAttack(
-          weapon, p, Math.round(normalAttackDamage * WEAPONS[weapon].damage / 10), false, pid
+          weapon, p, Math.round(normalAttackDamage * WEAPONS[weapon].damage / 10 * (boostRef.current.powerUntil > boostRef.current.elapsed ? 1.25 : 1)), false, pid
         ));
         playPlayerShoot();
       }
@@ -899,7 +903,7 @@ export default function GameEngine({
           p.vel.x = p.facing * (weapon === "daggers" ? 18 : 14);
           p.vel.y = Math.min(p.vel.y, -2);
         }
-        projectilesRef.current.push(...createWeaponAttack(weapon, p, abilityDamage, true, pid));
+        projectilesRef.current.push(...createWeaponAttack(weapon, p, Math.round(abilityDamage * (boostRef.current.powerUntil > boostRef.current.elapsed ? 1.25 : 1)), true, pid));
         playPlayerShoot();
       }
 
@@ -1909,7 +1913,14 @@ else {
          ) {
           const bx = boss.pos.x + boss.def.w / 2, by = boss.pos.y + boss.def.h / 2;
           if (Math.hypot(p.pos.x - bx, p.pos.y - by) < Math.max(boss.def.w, boss.def.h) / 2 + p.radius) {
-            boss.hp = Math.max(0, boss.hp - p.damage); boss.iframes = 8;
+            if (training) {
+              dummyDamage.current.hits++;
+              dummyDamage.current.last = p.damage;
+              dummyDamage.current.total += p.damage;
+            } else {
+              boss.hp = Math.max(0, boss.hp - p.damage);
+            }
+            boss.iframes = 8;
             floatingTextsRef.current.push({
               id: nextFtId++,
               x: bx + (Math.random() - 0.5) * 30,
@@ -2726,6 +2737,31 @@ else if (
 
       // HUD
       drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
+      const boosts = boostRef.current;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = "bold 16px monospace";
+      if (boosts.pickup >= 0) {
+        const color = ["#fbbf24", "#67e8f9", "#86efac"][boosts.pickup];
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(CANVAS_W / 2 - 52, FLOOR_Y - 40, 104, 31);
+        ctx.strokeStyle = color;
+        ctx.strokeRect(CANVAS_W / 2 - 52, FLOOR_Y - 40, 104, 31);
+        ctx.fillStyle = color;
+        ctx.fillText(["POWER", "QUICK", "HEAL"][boosts.pickup], CANVAS_W / 2, FLOOR_Y - 19);
+      }
+      const active = [
+        boosts.powerUntil > boosts.elapsed ? "Power ×1.25" : "",
+        boosts.hasteUntil > boosts.elapsed ? "Quick attacks" : "",
+        boosts.healUntil > boosts.elapsed ? "Health restored" : "",
+      ].filter(Boolean).join("  •  ");
+      ctx.fillStyle = "#fde68a";
+      if (active) ctx.fillText(active, CANVAS_W / 2, 68);
+      if (training) {
+        const { hits, last, total } = dummyDamage.current;
+        ctx.fillText(`Hits: ${hits}   Last hit: ${last}   Total damage: ${total}`, CANVAS_W / 2, 94);
+      }
+      ctx.restore();
 
       if (weapon === "bow") {
         const ammo = bowRef.current;
@@ -3343,11 +3379,30 @@ const bossPausedByBlizzardShelter =
   !!boss.state.blizzardSheltered &&
   boss.hp > 0;
 
-if (!bossPausedByBlizzardShelter) {
+if (training) {
+  boss.iframes = Math.max(0, boss.iframes - 1);
+} else if (!bossPausedByBlizzardShelter) {
   updateBoss();
 }
 
 updateProjectiles();
+
+const boost = boostRef.current;
+boost.elapsed += elapsedFrameMs;
+if (boost.pickup < 0 && boost.elapsed >= boost.next) {
+  boost.pickup = boost.count++ % 3;
+}
+if (boost.pickup >= 0 && Math.abs(player.pos.x + player.w / 2 - CANVAS_W / 2) < 55
+  && player.pos.y + player.h >= FLOOR_Y - 42 && player.pos.y < FLOOR_Y) {
+  if (boost.pickup === 0) boost.powerUntil = boost.elapsed + 8000;
+  if (boost.pickup === 1) boost.hasteUntil = boost.elapsed + 8000;
+  if (boost.pickup === 2) {
+    player.hp = Math.min(player.maxHp, player.hp + 25);
+    boost.healUntil = boost.elapsed + 1600;
+  }
+  boost.pickup = -1;
+  boost.next = boost.elapsed + (training ? 3000 : 12000);
+}
 
 if (cheatSettings.godMode) {
   player.hp = trackHealth(player.hp, (player.maxHp));
@@ -3475,6 +3530,7 @@ draw();
   }, [
     bossDef,
     weapon,
+    training,
     isBossRush,
     bossIndex,
     totalBosses,
