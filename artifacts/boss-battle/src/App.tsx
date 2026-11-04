@@ -873,7 +873,7 @@ const handleEndlessGameOver = useCallback(() => {
     return (
       <div className="fixed inset-0 bg-black flex items-center justify-center">
         <div style={{
-          width: "min(98vw, 174.222vh)",
+          width: "min(98vw, 174.222dvh)",
           aspectRatio: "16 / 9",
           maxWidth: 1200,
           touchAction: "none",
@@ -901,7 +901,7 @@ const handleEndlessGameOver = useCallback(() => {
     return (
       <div className="fixed inset-0 bg-black flex items-center justify-center">
         <div style={{
-          width: "min(98vw, 174.222vh)",
+          width: "min(98vw, 174.222dvh)",
           aspectRatio: "16 / 9",
           maxWidth: 1200,
           touchAction: "none",
@@ -2559,7 +2559,7 @@ if (screen === "skins") {
       <div className="fixed inset-0 bg-black flex items-center justify-center">
         <div
           style={{
-            width: "min(98vw, 174.222vh)",
+            width: "min(98vw, 174.222dvh)",
             aspectRatio: "16 / 9",
             maxWidth: 1200,
             touchAction: "none",
@@ -2694,7 +2694,7 @@ if (screen === "skins") {
         {/* Title */}
         <div className="text-center mb-2">
           <h1
-            className="text-6xl font-black tracking-wider mb-1"
+            className="text-[clamp(28px,7vw,60px)] font-black tracking-wider mb-1"
             style={{
               background: "linear-gradient(90deg, #fbbf24, #f87171, #c084fc, #7dd3fc)",
               WebkitBackgroundClip: "text",
@@ -2712,7 +2712,7 @@ if (screen === "skins") {
         </div>
 
         {/* Controls legend */}
-        <div className="mb-6 flex gap-4 text-xs font-mono text-slate-400">
+        <div className="mb-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-mono text-slate-400">
           <span>WASD / Arrows: Move</span>
           <span>•</span>
           <span>W / Space: Jump</span>
@@ -2726,7 +2726,7 @@ if (screen === "skins") {
           className="mb-8 relative isolate group cursor-pointer border-0 bg-transparent p-0"
         >
           <div
-            className="relative isolate overflow-hidden px-10 py-4 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[40px]"
+            className="relative isolate overflow-hidden px-4 sm:px-10 py-4 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[clamp(22px,5vw,40px)]"
             style={{
               background: "linear-gradient(90deg, #7c3aed, #db2777, #7c3aed)",
               backgroundSize: "200% 100%",
@@ -2776,7 +2776,7 @@ if (screen === "skins") {
   className="mb-8 relative group cursor-pointer border-0 bg-transparent p-0"
 >
   <div
-    className="px-8 py-3 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[26px]"
+    className="px-4 sm:px-8 py-3 rounded-xl font-black tracking-widest transition-all duration-200 group-hover:scale-105 text-[clamp(18px,4vw,26px)]"
     style={{
       background:
         "linear-gradient(90deg, #0f766e, #2563eb, #7c3aed)",

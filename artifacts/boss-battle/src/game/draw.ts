@@ -8628,19 +8628,64 @@ export function drawSlamWarning(ctx: CanvasRenderingContext2D, cx: number, inten
 export function drawOverlayText(ctx: CanvasRenderingContext2D, text: string, sub: string, alpha: number) {
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = "rgba(0,0,0,0.7)";
-  ctx.fillRect(0, CANVAS_H / 2 - 60, CANVAS_W, 120);
-  ctx.fillStyle = "#fef08a";
-  ctx.font = "bold 48px monospace";
+  // Keep text legible when the fixed-resolution arena is scaled onto a phone.
+  const scale = Math.min(1.6, Math.max(1, CANVAS_W / Math.max(1, ctx.canvas.clientWidth || CANVAS_W)));
+  const maxWidth = CANVAS_W - 80;
+  const wrap = (value: string): string[] => {
+    const lines: string[] = [];
+    let line = "";
+    for (const word of value.trim().split(/\s+/)) {
+      const candidate = line ? line + " " + word : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+      } else {
+        if (line) lines.push(line);
+        line = "";
+        // Also handle a single long word without letting it leave the canvas.
+        for (const character of word) {
+          if (line && ctx.measureText(line + character).width > maxWidth) {
+            lines.push(line);
+            line = "";
+          }
+          line += character;
+        }
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+  const titleSize = Math.round(42 * scale);
+  ctx.font = `bold ${titleSize}px monospace`;
+  const titleLines = wrap(text);
+  const bodySize = Math.round(20 * scale);
+  ctx.font = `${bodySize}px monospace`;
+  const bodyLines = wrap(sub);
+  const titleHeight = titleSize * 1.18;
+  const bodyHeight = bodySize * 1.4;
+  const gap = bodyLines.length ? 14 : 0;
+  const panelHeight = titleLines.length * titleHeight + bodyLines.length * bodyHeight + gap + 40;
+  const top = (CANVAS_H - panelHeight) / 2;
+  ctx.fillStyle = "rgba(0,0,0,0.78)";
+  ctx.fillRect(0, top, CANVAS_W, panelHeight);
   ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#fef08a";
+  ctx.font = `bold ${titleSize}px monospace`;
   ctx.shadowColor = "#fbbf24";
-  ctx.shadowBlur = 24;
-  ctx.fillText(text, CANVAS_W / 2, CANVAS_H / 2 - 8);
+  ctx.shadowBlur = 18;
+  let y = top + 20;
+  for (const line of titleLines) {
+    ctx.fillText(line, CANVAS_W / 2, y);
+    y += titleHeight;
+  }
   ctx.fillStyle = "#e2e8f0";
-  ctx.font = "18px monospace";
+  ctx.font = `${bodySize}px monospace`;
   ctx.shadowBlur = 0;
-  ctx.fillText(sub, CANVAS_W / 2, CANVAS_H / 2 + 28);
-  ctx.textAlign = "left";
+  y += gap;
+  for (const line of bodyLines) {
+    ctx.fillText(line, CANVAS_W / 2, y);
+    y += bodyHeight;
+  }
   ctx.restore();
 }
 // ═════════════════════════════════════════════════════════════════════════════

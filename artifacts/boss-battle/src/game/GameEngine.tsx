@@ -3486,6 +3486,7 @@ draw();
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none",
         background: "#000",
+        containerType: "size",
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -3531,10 +3532,10 @@ draw();
               }}
               style={{
                 position: "absolute",
-                top: "clamp(8px, 1.8vw, 14px)",
-                right: "clamp(8px, 1.8vw, 14px)",
-                width: "clamp(42px, 7vw, 54px)",
-                height: "clamp(42px, 7vw, 54px)",
+                top: "max(8px, env(safe-area-inset-top))",
+                right: "max(8px, env(safe-area-inset-right))",
+                width: "clamp(44px, 12cqh, 52px)",
+                height: "clamp(44px, 12cqh, 52px)",
                 borderRadius: 12,
                 border: "2px solid rgba(255,255,255,0.55)",
                 background: "rgba(8,10,20,0.62)",
@@ -3570,9 +3571,9 @@ draw();
               }
               style={{
                 position: "absolute",
-                left: "clamp(14px, 3vw, 34px)",
-                bottom: "clamp(14px, 3vw, 28px)",
-                width: "clamp(104px, 17vw, 136px)",
+                left: "max(12px, env(safe-area-inset-left))",
+                bottom: "max(10px, env(safe-area-inset-bottom))",
+                width: "clamp(80px, min(17cqw, 28cqh), 124px)",
                 aspectRatio: "1 / 1",
                 borderRadius: "50%",
                 border: "2px solid rgba(255,255,255,0.34)",
@@ -3665,10 +3666,13 @@ draw();
             <div
               style={{
                 position: "absolute",
-                right: "clamp(14px, 3vw, 34px)",
-                bottom: "clamp(14px, 3vw, 28px)",
-                width: "clamp(158px, 27vw, 220px)",
-                height: "clamp(118px, 19vw, 154px)",
+                right: "max(12px, env(safe-area-inset-right))",
+                bottom: "max(10px, env(safe-area-inset-bottom))",
+                display: "grid",
+                gridTemplateColumns: "repeat(2, var(--action-size))",
+                gridTemplateRows: "repeat(2, var(--action-size))",
+                gap: "clamp(6px, 2cqh, 12px)",
+                ["--action-size" as string]: "clamp(44px, min(10cqw, 17cqh), 68px)",
                 pointerEvents: "none",
               }}
             >
@@ -3677,9 +3681,8 @@ draw();
                 ariaLabel="Attack"
                 size="large"
                 style={{
-                  position: "absolute",
-                  right: 0,
-                  bottom: 0,
+                  gridColumn: 2,
+                  gridRow: 2,
                 }}
                 onDown={() =>
                   setMobileKey(
@@ -3696,12 +3699,11 @@ draw();
               />
 
               <MobileActionButton
-                label="X"
+                label="ABILITY"
                 ariaLabel="Special ability"
                 style={{
-                  position: "absolute",
-                  right: "48%",
-                  bottom: "48%",
+                  gridColumn: 2,
+                  gridRow: 1,
                 }}
                 onDown={() =>
                   setMobileKey(
@@ -3728,9 +3730,8 @@ draw();
                 }
                 ariaLabel="Jump or move up"
                 style={{
-                  position: "absolute",
-                  left: 0,
-                  bottom: 0,
+                  gridColumn: 1,
+                  gridRow: 2,
                 }}
                 onDown={() =>
                   setMobileKey(
@@ -3951,8 +3952,8 @@ function MobileActionButton({
 }) {
   const diameter =
     size === "large"
-      ? "clamp(66px, 11vw, 86px)"
-      : "clamp(52px, 8.5vw, 68px)";
+      ? "var(--action-size, 64px)"
+      : "var(--action-size, 56px)";
 
   const release = (
     e: React.PointerEvent<HTMLButtonElement>
@@ -3990,8 +3991,8 @@ function MobileActionButton({
         fontWeight: 1000,
         fontSize:
           size === "large"
-            ? "clamp(11px, 2vw, 15px)"
-            : "clamp(13px, 2.4vw, 18px)",
+            ? "clamp(10px, 2.8cqh, 13px)"
+            : "clamp(10px, 2.8cqh, 13px)",
         letterSpacing:
           size === "large"
             ? 0.5
