@@ -1,4 +1,6 @@
 import type { BattleResult } from "./battleProgress";
+
+const BOOST_SPAWN_COOLDOWN_MS = 13_000;
 import { WEAPONS, BOW_CAPACITY, tickBow, spendArrow, createWeaponAttack } from "./weapons";
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { Player, BossState, Projectile, FloatingText, WeaponType, PlayerSkin, } from "./types";
@@ -320,7 +322,7 @@ export default function GameEngine({
   const projectilesRef = useRef<Projectile[]>([]);
   const floatingTextsRef = useRef<FloatingText[]>([]);
   const introTimerRef = useRef(training ? 0 : BOSS_INTRO_FRAMES);
-  const boostRef = useRef({ elapsed: 0, next: training ? 1000 : 12000, count: 0, pickup: -1, powerUntil: 0, hasteUntil: 0, healUntil: 0 });
+  const boostRef = useRef({ elapsed: 0, next: BOOST_SPAWN_COOLDOWN_MS, count: 0, pickup: -1, powerUntil: 0, hasteUntil: 0, healUntil: 0 });
   const dummyDamage = useRef({ hits: 0, last: 0, total: 0 });
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(training ? null : { text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
   const doneRef = useRef<boolean>(false);
@@ -2743,12 +2745,36 @@ else if (
       ctx.font = "bold 16px monospace";
       if (boosts.pickup >= 0) {
         const color = ["#fbbf24", "#67e8f9", "#86efac"][boosts.pickup];
-        ctx.fillStyle = "#111827";
-        ctx.fillRect(CANVAS_W / 2 - 52, FLOOR_Y - 40, 104, 31);
+        const x = CANVAS_W / 2;
+        const y = FLOOR_Y - 25 + Math.sin(frame * 0.09) * 4;
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 16;
+        const glow = ctx.createRadialGradient(x - 5, y - 6, 1, x, y, 17);
+        glow.addColorStop(0, "#ffffff");
+        glow.addColorStop(0.45, color);
+        glow.addColorStop(1, "#111827");
+        ctx.fillStyle = glow;
         ctx.strokeStyle = color;
-        ctx.strokeRect(CANVAS_W / 2 - 52, FLOOR_Y - 40, 104, 31);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#111827";
+        ctx.font = "bold 19px monospace";
+        ctx.textBaseline = "middle";
+        ctx.fillText(["↑", "»", "+"][boosts.pickup], x, y);
+        ctx.textBaseline = "alphabetic";
+        ctx.font = "bold 13px monospace";
         ctx.fillStyle = color;
-        ctx.fillText(["POWER", "QUICK", "HEAL"][boosts.pickup], CANVAS_W / 2, FLOOR_Y - 19);
+        ctx.strokeStyle = "#111827";
+        ctx.lineWidth = 3;
+        const label = ["POWER", "QUICK", "HEAL"][boosts.pickup];
+        ctx.strokeText(label, x, FLOOR_Y - 49);
+        ctx.fillText(label, x, FLOOR_Y - 49);
+        ctx.restore();
       }
       const active = [
         boosts.powerUntil > boosts.elapsed ? "Power ×1.25" : "",
@@ -3401,7 +3427,7 @@ if (boost.pickup >= 0 && Math.abs(player.pos.x + player.w / 2 - CANVAS_W / 2) < 
     boost.healUntil = boost.elapsed + 1600;
   }
   boost.pickup = -1;
-  boost.next = boost.elapsed + (training ? 3000 : 12000);
+  boost.next = boost.elapsed + BOOST_SPAWN_COOLDOWN_MS;
 }
 
 if (cheatSettings.godMode) {
