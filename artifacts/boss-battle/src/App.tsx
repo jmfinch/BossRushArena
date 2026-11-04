@@ -224,6 +224,17 @@ export default function App() {
 }
 
 function GameApp() {
+  const [runAchievements, setRunAchievements] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("boss-rush-run-achievements-v1") ?? "{}");
+      return { rush: saved?.rush === true, endless: saved?.endless === true };
+    } catch { return { rush: false, endless: false }; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("boss-rush-run-achievements-v1", JSON.stringify(runAchievements)); } catch {}
+  }, [runAchievements]);
+  const runAssisted = useRef(false);
+  const fullRushMode = useRef(false);
   const [lastBattle, setLastBattle] = useState<BattleResult | null>(null);
   const [mastery, setMastery] = useState<Progress>(() => {
     try { return readProgress(window.localStorage.getItem(PROGRESS_KEY)); } catch { return {}; }
@@ -234,6 +245,7 @@ function GameApp() {
     catch { setMasterySaved(false); }
   }, [mastery]);
   const handleBattleResult = useCallback((result: BattleResult) => {
+    runAssisted.current ||= result.assisted;
     setLastBattle(result);
     setMastery(previous => recordClear(previous, result));
   }, []);
@@ -506,6 +518,10 @@ const [customRushBossIds, setCustomRushBossIds] =
             FULL_BOSS_RUSH[index]?.id
         );
 
+      if (isFullRush && fullRushMode.current && !runAssisted.current) {
+        setRunAchievements(previous => previous.rush ? previous : { ...previous, rush: true });
+      }
+
       if (isFullRush) {
         // ARCEUS is the true final Boss Rush clear.
         setArceusUnlocked(
@@ -670,6 +686,8 @@ const [customRushBossIds, setCustomRushBossIds] =
       PLAYER_MAX_HP
     );
 
+  runAssisted.current = false;
+  fullRushMode.current = true;
   setRushBosses(FULL_BOSS_RUSH);
   setRushIndex(0);
   setBossIndex(0);
@@ -728,6 +746,8 @@ const startCustomBossRush = useCallback(() => {
       PLAYER_MAX_HP
     );
 
+  runAssisted.current = false;
+  fullRushMode.current = false;
   setRushBosses(chosenBosses);
   setRushIndex(0);
   setBossIndex(0);
@@ -754,6 +774,7 @@ const startEndless = useCallback(() => {
   const firstBoss = getRandomEndlessBoss();
 
   setEndlessBoss(firstBoss);
+  runAssisted.current = false;
   setEndlessDefeated(0);
   setEndlessHp(
     getCheatAdjustedMaxHp(
@@ -764,6 +785,12 @@ const startEndless = useCallback(() => {
 
   setScreen("endless");
 }, [cheatSettings]);
+
+useEffect(() => {
+  if (screen === "endless" && endlessDefeated >= 30 && !runAssisted.current) {
+    setRunAchievements(previous => previous.endless ? previous : { ...previous, endless: true });
+  }
+}, [screen, endlessDefeated]);
 
 const handleEndlessVictory = useCallback(() => {
   setEndlessDefeated(current => {
@@ -3176,9 +3203,25 @@ if (screen === "skins") {
         {screen === "menu" && (
           <div className="flex w-full flex-col items-center">
             <BattleSummary result={lastBattle} />
+            <section aria-label="Achievements" className="mb-4 w-full max-w-lg rounded-xl border border-purple-400/30 bg-slate-950/80 p-4">
+              <h2 className="mb-3 text-center font-black tracking-wider text-purple-200">ACHIEVEMENTS</h2>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {[
+                  { name: "Boss Rush Master", detail: "Complete the full Boss Rush.", earned: runAchievements.rush },
+                  { name: "30 Wins", detail: "Defeat 30 bosses in one Endless run.", earned: runAchievements.endless },
+                ].map(({ name, detail, earned }) => (
+                  <li key={name} className="rounded-lg border border-white/10 p-3">
+                    <div className={earned ? "font-bold text-amber-200" : "font-bold text-slate-300"}>{name}</div>
+                    <p className="text-xs text-slate-400">{detail}</p>
+                    <p className="mt-2 text-xs text-purple-200">{earned ? "✓ Unlocked" : "Locked"}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-center text-xs text-slate-400">Earn these in runs without cheats.</p>
+            </section>
             <p className="mb-4 max-w-lg text-center text-xs text-slate-400">
               ★ Clean Clear: win without cheats · ◆ Flawless: win without taking damage.
-              {masterySaved ? " Mastery saves in this browser." : " Saving is unavailable; mastery lasts for this session."}
+              {masterySaved ? " Achievements save in this browser." : " Saving is unavailable; achievements last for this session."}
             </p>
           </div>
         )}

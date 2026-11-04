@@ -11,7 +11,7 @@ export default function BattleSummary({ result }: { result: BattleResult | null 
       <div><dt className="text-xs text-slate-400">Damage taken</dt><dd>{Math.round(result.damageTaken)}</dd></div>
       <div><dt className="text-xs text-slate-400">Weapon</dt><dd>{WEAPONS[result.weapon].name}</dd></div>
     </dl>
-    <p className="mt-3 text-xs text-amber-200">{result.assisted ? "Cheats active — mastery and personal bests not awarded." : result.won ? (result.damageTaken === 0 ? "★ Clean Clear · ◆ Flawless Clear" : "★ Clean Clear") : "Try again to earn a mastery badge."}</p>
+    <p className="mt-3 text-xs text-amber-200">{result.assisted ? "Cheats active — achievements and personal bests not awarded." : result.won ? (result.damageTaken === 0 ? "★ Clean Clear · ◆ Flawless Clear" : "★ Clean Clear") : "Try again to earn an achievement."}</p>
     <p className="mt-2 text-[11px] text-slate-400">Fight time excludes pauses, entrances, transformations, and victory animations.</p>
   </section>;
 }
