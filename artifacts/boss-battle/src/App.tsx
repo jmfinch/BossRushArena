@@ -227,8 +227,8 @@ function GameApp() {
   const [runAchievements, setRunAchievements] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("boss-rush-run-achievements-v1") ?? "{}");
-      return { rush: saved?.rush === true, endless: saved?.endless === true };
-    } catch { return { rush: false, endless: false }; }
+      return { rush: saved?.rush === true, endless: saved?.endless === true, legend: saved?.legend === true };
+    } catch { return { rush: false, endless: false, legend: false }; }
   });
   useEffect(() => {
     try { localStorage.setItem("boss-rush-run-achievements-v1", JSON.stringify(runAchievements)); } catch {}
@@ -519,7 +519,11 @@ const [customRushBossIds, setCustomRushBossIds] =
         );
 
       if (isFullRush && fullRushMode.current && !runAssisted.current) {
-        setRunAchievements(previous => previous.rush ? previous : { ...previous, rush: true });
+        const maxHp = getCheatAdjustedMaxHp(cheatSettings, getPlayerMaxHp(rushUpgrades, PLAYER_MAX_HP));
+        const earnedLegend = getRushRank(hp, maxHp, true).rank === "S+";
+        setRunAchievements(previous => ({
+          ...previous, rush: true, legend: previous.legend || earnedLegend,
+        }));
       }
 
       if (isFullRush) {
@@ -604,8 +608,9 @@ const [customRushBossIds, setCustomRushBossIds] =
     );
   }, [
     rushIndex,
-    rushBosses.length,
+    rushBosses,
     rushUpgrades,
+    cheatSettings,
   ]);
 
   const chooseRushUpgrade =
@@ -3209,6 +3214,8 @@ if (screen === "skins") {
                 {[
                   { name: "Boss Rush Master", detail: "Complete the full Boss Rush.", earned: runAchievements.rush },
                   { name: "30 Wins", detail: "Defeat 30 bosses in one Endless run.", earned: runAchievements.endless },
+                  { name: "Arena Legend", detail: "Earn LEGEND OF THE ARENA (S+) by finishing the full Boss Rush with at least 80% HP.", earned: runAchievements.legend },
+                  { name: "Flawless", detail: "Defeat any boss without taking damage.", earned: Object.values(mastery).some(clear => clear.flawless) },
                 ].map(({ name, detail, earned }) => (
                   <li key={name} className="rounded-lg border border-white/10 p-3">
                     <div className={earned ? "font-bold text-amber-200" : "font-bold text-slate-300"}>{name}</div>
