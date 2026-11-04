@@ -51,27 +51,59 @@ function spreadShot(
 const sandwormDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
   const { pos, def } = boss;
   const phase = def.phases[boss.phase];
-  const emerge = boss.state.emerged as number ?? 0;
-  const segments = 6;
+  const segments = 9;
+  // Keep a curved, separated body even after the burrow "emerged" flag is set.
+  // The former (1 - emerged) spacing collapsed every segment behind the head.
+  const bend = pos.x > CANVAS_W / 2 ? -1 : 1;
+  const baseY = Math.min(FLOOR_Y + 18, pos.y + 174);
+  const baseX = pos.x + bend * 100;
   ctx.save();
+  // The buried portion belongs below the sand, not over the floor or HUD.
+  ctx.beginPath();
+  ctx.rect(0, 0, CANVAS_W, FLOOR_Y);
+  ctx.clip();
   ctx.shadowColor = phase.glowColor;
-  ctx.shadowBlur = 20;
+  ctx.shadowBlur = 12;
 
-  for (let i = segments; i >= 0; i--) {
-    const segY = pos.y + i * 28 * (1 - emerge) + Math.sin(frame * 0.08 + i * 0.7) * 5;
-    const segX = pos.x + Math.sin(frame * 0.06 + i * 0.5) * 12;
-    const r = 30 - i * 2;
-    const grad = ctx.createRadialGradient(segX, segY, 0, segX, segY, r);
+  for (let i = segments; i >= 1; i--) {
+    const t = i / segments;
+    const sway = Math.sin(frame * 0.06 + t * 3) * 8 * Math.sin(t * Math.PI);
+    const segX = pos.x + bend * Math.sin(t * Math.PI / 2) * 100 + sway;
+    const segY = pos.y + 16 + (baseY - pos.y - 16) * t;
+    const r = 29 - t * 7;
+    const grad = ctx.createRadialGradient(segX - 7, segY - 8, 2, segX, segY, r);
     grad.addColorStop(0, phase.glowColor);
-    grad.addColorStop(1, phase.color);
+    grad.addColorStop(0.55, phase.color);
+    grad.addColorStop(1, "#451a03");
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(segX, segY, r, 0, Math.PI * 2);
+    ctx.ellipse(segX, segY, r, r * 0.86, -bend * t * 0.35, 0, Math.PI * 2);
     ctx.fill();
-    // Segment lines
-    ctx.strokeStyle = "rgba(0,0,0,0.3)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(30,10,0,0.65)";
+    ctx.lineWidth = 3;
     ctx.stroke();
+    // Raised armor rings make the exposed body read as connected segments.
+    ctx.strokeStyle = "rgba(254,243,199,0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(segX - 2, segY - 2, r * 0.72, Math.PI * 1.08, Math.PI * 1.78);
+    ctx.stroke();
+  }
+
+  // Sand piles hide the base of the last segment at the ground opening.
+  if (pos.y < FLOOR_Y && baseY >= FLOOR_Y) {
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#b77916";
+    ctx.beginPath();
+    ctx.ellipse(baseX, FLOOR_Y - 2, 38, 9, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fbbf24";
+    for (let i = 0; i < 7; i++) {
+      const x = baseX - 32 + i * 10;
+      ctx.beginPath();
+      ctx.ellipse(x, FLOOR_Y - 3 - Math.abs(Math.sin(i * 2 + frame * 0.04)) * 4, 5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Head
