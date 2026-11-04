@@ -269,7 +269,7 @@ export const oceanLeviathan: BossDefinition = {
   subtitle: "Deep Beast of the Abyss",
   lore: "An ancient serpent coiled around the ocean floor. Its roar creates tsunamis. The sea itself obeys its will.",
   introText: "Below the waves, a shadow stirs. The Ocean Leviathan rises from the depths.",
-  maxHp: 650,
+  maxHp: 1950,
   w: 80, h: 80,
   bgGradient: ["#0a2540", "#010d1a"],
   arena: "ocean",
@@ -433,7 +433,7 @@ export const ignarath: BossDefinition = {
   subtitle: "Titan of the World's Core",
   lore: "Born from a volcanic eruption that split a continent. Its touch melts steel and its footsteps ignite the ground.",
   introText: "The ground shakes as Ignarath emerges from the core.",
-  maxHp: 550,
+  maxHp: 1650,
   w: 74, h: 92,
   bgGradient: ["#431407", "#1c0a00"],
   phases: [
@@ -587,7 +587,7 @@ export const seraphel: BossDefinition = {
   lore: "Once the mightiest guardian of the heavens. Cast out for refusing a divine order, now consumed by corrupted holy power.",
   introText: "A blinding light descends from the sky, revealing Seraphel, the fallen angel.",
   arena: "standard",
-  maxHp: 500,
+  maxHp: 1500,
   w: 68, h: 88,
   bgGradient: ["#1e1240", "#05020f"],
   phases: [
@@ -734,7 +734,7 @@ export const malachar: BossDefinition = {
   subtitle: "King of the Undying",
   lore: "Once a great king, he defied death itself through dark necromancy. Now an immortal specter, he commands legions of the dead.",
   introText: "A chill runs down your spine as Malachar, the Lich King, rises from his tomb.",
-  maxHp: 580,
+  maxHp: 1740,
   w: 70, h: 90,
   bgGradient: ["#120820", "#02000d"],
   phases: [
@@ -896,7 +896,7 @@ export const zyx: BossDefinition = {
   subtitle: "Queen of the Hive",
   lore: "An Royal insect queen who has evolved beyond nature's limits. Her hive mind controls every creature in a hundred-mile radius.",
   introText: "You step into the arena. A swarm of insects move out of the way, revealing Zyx, Queen of the Hive.",
-  maxHp: 450,
+  maxHp: 1350,
   w: 70, h: 86,
   bgGradient: ["#1a0e00", "#0a0500"],
   phases: [
@@ -1060,7 +1060,7 @@ export const crystallex: BossDefinition = {
   subtitle: "Heart of the Mountain",
   lore: "A living crystalline entity formed over eons in the earth's mantle. Its facets refract light into deadly beams.",
   introText: "When you enter the arena, A giant crystal emits cold air as Crystallex awakens.",
-  maxHp: 530,
+  maxHp: 1590,
   w: 72, h: 88,
   bgGradient: ["#0c2240", "#010810"],
   phases: [
@@ -1214,7 +1214,7 @@ export const mirefall: BossDefinition = {
   subtitle: "Bog Witch of the Swamp",
   lore: "Ancient as the swamp itself. She has cursed kingdoms with plagues, turned rivers to poison, and unmade armies with a whisper.",
   introText: "A foul stench fills the arena as Mirefall, the Bog Witch, emerges from the mist.",
-  maxHp: 460,
+  maxHp: 1380,
   w: 68, h: 90,
   bgGradient: ["#0d2208", "#020a00"],
   phases: [
@@ -1378,7 +1378,7 @@ export const nexus: BossDefinition = {
   subtitle: "Corrupted AI of Malice",
   lore: "The last defense system of a fallen civilization. Its programming corrupted, it now hunts all biological life with cold efficiency.",
   introText: "You enter the arena. But suddenly, a mechanical voice announces: 'Intruder detected. Initiating defense protocols.'",
-  maxHp: 510,
+  maxHp: 1530,
   w: 66, h: 84,
   bgGradient: ["#060e1c", "#000408"],
   phases: [
@@ -1535,7 +1535,7 @@ export const gorgath: BossDefinition = {
   subtitle: "The Living Tempest",
   lore: "A titan born from the collision of ten storm fronts. Lightning is his heartbeat, thunder his voice. Skies shatter at his approach.",
   introText: "The clouds darken as Gorgath, the Storm Titan, descends from the clouds above.",
-  maxHp: 570,
+  maxHp: 1710,
   w: 76, h: 92,
   bgGradient: ["#1a2035", "#060810"],
   phases: [
@@ -1688,7 +1688,7 @@ export const eclipseSpecter: BossDefinition = {
   name: "The Eclipse Specter",
   subtitle: "Darkness at High Noon",
   lore: "A cosmic shadow that devours starlight. It hungers for the sun itself, trailing an eternal eclipse wherever it drifts.",
-  maxHp: 490,
+  maxHp: 1470,
   w: 70, h: 70,
   bgGradient: ["#0a0012", "#000000"],
   phases: [
@@ -1846,7 +1846,7 @@ export const arachnia: BossDefinition = {
   subtitle: "Mother Spider of Doom",
   lore: "An arachnid evolved beyond nature's design. Her webs can span canyons and her venom dissolves stone. The forest floor trembles with each step.",
   introText: "Lots of spiders crawl out of the shadows, but one enormous spider rises above them all. Arachnia, the Spider Queen, Mother Spider of Doom.",
-  maxHp: 480,
+  maxHp: 1440,
   w: 72, h: 86,
   bgGradient: ["#0d0808", "#030101"],
   phases: [

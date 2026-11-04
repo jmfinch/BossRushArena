@@ -1470,7 +1470,7 @@ export const arceus: BossDefinition = {
   introText:
     "You have reached the top of the world. I, ARCEUS, have arrived. Let's end this. Once and for All.",
   // Matching Cateus for now; easy to raise later if you want an even longer fight.
-  maxHp: 10000,
+  maxHp: 30000,
   w: 168,
   h: 178,
 
