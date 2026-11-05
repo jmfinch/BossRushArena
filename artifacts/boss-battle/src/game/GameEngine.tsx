@@ -3665,7 +3665,7 @@ draw();
       />
 
       {controller.connected && !paused && (
-        <div style={{ position: "absolute", top: 6, left: 8, pointerEvents: "none", color: "#e0e7ff", background: "rgba(0,0,0,.65)", padding: "4px 8px", borderRadius: 6, fontSize: "clamp(9px, 1.4vw, 12px)", maxWidth: "80%" }}>
+        <div style={{ position: "absolute", bottom: "max(8px, env(safe-area-inset-bottom))", right: "max(8px, env(safe-area-inset-right))", textAlign: "right", pointerEvents: "none", color: "#e0e7ff", background: "rgba(0,0,0,.65)", padding: "4px 8px", borderRadius: 6, fontSize: "clamp(9px, 1.4vw, 12px)", maxWidth: "80%" }}>
           {weaponLabel} · LS: Move · RS: Aim · A: Jump · X / RT: Attack · Y / LT: Ability · B: Dodge · LB / RB: Weapon · Menu: Pause
         </div>
       )}
