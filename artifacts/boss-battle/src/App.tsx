@@ -166,6 +166,7 @@ function getRushRank(
 
 /** Plays once per page load; returning to the menu does not replay it. */
 export default function App() {
+  const [started, setStarted] = useState(false);
   const [introStage, setIntroStage] = useState<"intro" | "reveal" | "done">("intro");
 
   useEffect(() => {
@@ -179,7 +180,7 @@ export default function App() {
 
   return (
     <>
-      {introStage !== "intro" && <GameApp />}
+      {introStage !== "intro" && (started ? <GameApp /> : <TitleScreen ready={introStage === "done"} onPlay={() => setStarted(true)} />)}
       {introStage !== "done" && (
         <div
           className="fixed inset-0 flex items-center justify-center overflow-hidden"
@@ -244,6 +245,45 @@ export default function App() {
         </div>
       )}
     </>
+  );
+}
+
+function TitleScreen({ ready, onPlay }: { ready: boolean; onPlay: () => void }) {
+  return (
+    <main className="fixed inset-0 flex flex-col items-center justify-center overflow-auto px-5 py-10 text-center text-white"
+      style={{ background: "radial-gradient(ellipse at 50% 40%, #3b1760 0%, #0f112b 48%, #020617 100%)" }}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        {Array.from({ length: 64 }, (_, i) => (
+          <span key={i} className="absolute rounded-full bg-white" style={{
+            left: `${(i * 37 + 3) % 100}%`, top: `${(i * 61 + 7) % 100}%`,
+            width: i % 7 === 0 ? 3 : 1, height: i % 7 === 0 ? 3 : 1,
+            opacity: 0.25 + (i % 4) * 0.18,
+            boxShadow: i % 7 === 0 ? "0 0 10px #c4b5fd" : "none",
+          }} />
+        ))}
+      </div>
+      <div className="relative z-10 my-auto flex w-full max-w-3xl flex-col items-center">
+        <p className="mb-5 text-xs font-bold uppercase tracking-[0.3em] text-purple-200">Chipy Studios</p>
+        <div aria-hidden="true" className="mb-5 text-5xl text-amber-300">⚔</div>
+        <h1 className="font-black leading-tight" style={{
+          fontSize: "clamp(40px, 9vw, 96px)", letterSpacing: "0.06em",
+          background: "linear-gradient(135deg, #fde68a 5%, #fb923c 38%, #e879f9 70%, #93c5fd)",
+          WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent",
+          filter: "drop-shadow(0 0 28px rgba(192,132,252,0.3))",
+        }}>BOSS RUSH<br />ARENA</h1>
+        <p className="mt-5 max-w-md text-sm leading-relaxed text-slate-300">Face the challengers. Find your weapon. Become an arena legend.</p>
+        <button type="button" disabled={!ready} onClick={onPlay}
+          className="mt-9 min-h-14 w-full max-w-xs rounded-xl border border-amber-200/60 px-8 py-4 text-lg font-black tracking-widest text-slate-950 transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200 disabled:opacity-70"
+          style={{ background: "linear-gradient(100deg, #fde68a, #fb923c)", boxShadow: "0 0 32px rgba(251,191,36,0.25)" }}>
+          PLAY
+        </button>
+        <p className="mt-3 text-xs text-slate-400">Click or tap Play to begin</p>
+      </div>
+      <footer className="relative z-10 mt-8 text-xs text-slate-400">
+        <a href="./about.html" className="underline underline-offset-4 hover:text-purple-200">About &amp; Copyright</a>
+        <p className="mt-2">© 2026 Cefwyn · Chipy Studios</p>
+      </footer>
+    </main>
   );
 }
 
