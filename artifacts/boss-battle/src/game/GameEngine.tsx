@@ -1,3 +1,4 @@
+import { createVictoryPortal, drawVictoryPortal, enterVictoryPortal, nearVictoryPortal, type VictoryPortal } from "./victoryPortal";
 import { useBattleController } from "./controller";
 import type { BattleResult } from "./battleProgress";
 
@@ -334,6 +335,9 @@ export default function GameEngine({
   const boostRef = useRef({ elapsed: 0, next: BOOST_SPAWN_COOLDOWN_MS, count: 0, pickup: -1, powerUntil: 0, hasteUntil: 0, healUntil: 0 });
   const dummyDamage = useRef({ hits: 0, last: 0, total: 0 });
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(training ? null : { text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
+  const victoryPortalRef = useRef<VictoryPortal | null>(null);
+  const portalJumpHeldRef = useRef(false);
+  const victoryHpRef = useRef<number | null>(null);
   const doneRef = useRef<boolean>(false);
   const prevPlayerHpRef = useRef<number>(playerHp ?? PLAYER_MAX_HP);
   const prevBossHpRef = useRef<number>(bossDef.maxHp);
@@ -697,7 +701,7 @@ export default function GameEngine({
       };
     }
 
-    function updatePlayer() {
+    function updatePlayer(victoryWalk = false) {
       const p = playerRef.current;
       const keyboard = keysRef.current;
       const pad = controller.input.current;
@@ -817,7 +821,7 @@ export default function GameEngine({
           p.pos.y > CANVAS_H
         ) {
           // Take 40 damage
-          p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 40)));
+          if (!victoryWalk) p.hp = trackHealth(p.hp, (Math.max(0, p.hp - 40)));
 
           // Prevent immediate extra damage
           p.iframes = 60;
@@ -851,6 +855,13 @@ export default function GameEngine({
         }
       }
 
+      if (victoryWalk) {
+        // The battle is finished. Walking to the portal cannot change its result.
+        p.hp = victoryHpRef.current ?? p.hp;
+        p.iframes = 0;
+        p.status = null;
+        return;
+      }
       if (Math.abs(pad.aimX) > 0.01) p.facing = pad.aimX < 0 ? -1 : 1;
       const aim = Math.hypot(pad.aimX, pad.aimY) > 0 ? { x: pad.aimX, y: pad.aimY } : undefined;
       const abilityPressed = k.ability && !abilityWasDownRef.current;
@@ -1194,10 +1205,8 @@ if (
         );
 
         // Clear old boss bullets so the desperation mechanic starts cleanly.
-        projectilesRef.current =
-          projectilesRef.current.filter(
-            p => !p.fromBoss
-          );
+        projectilesRef.current = [];
+        player.status = null;
 
         boss.currentAttack = null;
         boss.attackTimer = 0;
@@ -2777,6 +2786,9 @@ else if (
       // Projectiles
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
+      const portal = victoryPortalRef.current;
+      if (portal) drawVictoryPortal(ctx, portal, frame, nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+
       // Player
       drawPlayer(ctx, player, frame, activeWeaponRef.current, skin, swordSwingRef.current );
       const aim = controller.input.current;
@@ -2911,6 +2923,42 @@ else if (
       const frame = frameRef.current;
 const player = playerRef.current;
 const boss = bossRef.current;
+
+// Defeat leaves the player in the arena until they choose to take the exit.
+// Keep this before every arena hazard, attack, pickup, and combat timer update.
+if (!training && boss.hp <= 0 && boss.deathTimer > 0) {
+  const duration = getBossDeathDuration(boss.def.id);
+  const jumpDown = keysRef.current.jump || controller.input.current.confirm;
+  if (boss.deathTimer >= Math.max(60, duration - 55) && !boss.state.deathVictoryCuePlayed) {
+    boss.state.deathVictoryCuePlayed = true;
+    overlayRef.current = { text: "BOSS DEFEATED!", sub: "A way forward is opening…", timer: 55 };
+    playVictory();
+  }
+  if (boss.deathTimer >= duration && !victoryPortalRef.current) {
+    const floating = bossDef.arena === "ocean" || bossDef.id === "cateus" || bossDef.id === "arceus" ||
+      ["cateus_sky", "arceus_heaven"].includes(bossDef.arena as string) || cheatSettings.flying;
+    const destination = isBossRush ? (bossIndex + 1 < totalBosses ? "next" : "finish") : isEndless ? "next" : "exit";
+    victoryPortalRef.current = createVictoryPortal(bossDef.arena ?? "standard", floating, destination);
+    // Require a fresh press; holding Jump through the kill must not skip the portal.
+    portalJumpHeldRef.current = jumpDown;
+    overlayRef.current = null;
+  }
+  const portal = victoryPortalRef.current;
+  if (portal && enterVictoryPortal(portal, player, jumpDown, portalJumpHeldRef.current)) {
+    doneRef.current = true;
+    onHpUpdate?.(player.hp);
+    resultCallbackRef.current?.(finishedResultRef.current ?? battleResult(true));
+    onVictory(player.hp);
+    return;
+  }
+  portalJumpHeldRef.current = jumpDown;
+  updatePlayer(true);
+  draw();
+  boss.deathTimer++;
+  frameRef.current++;
+  animRef.current = requestAnimationFrame(gameLoop);
+  return;
+}
 
 // ── Boss intro ───────────────────────────────────────────────────
 if (introTimerRef.current > 0) {
@@ -3499,6 +3547,8 @@ draw();
         boss.deathTimer === 0
       ) {
         finishedResultRef.current = battleResult(true);
+        victoryHpRef.current = player.hp;
+        portalJumpHeldRef.current = keysRef.current.jump || controller.input.current.confirm;
         boss.deathTimer = 1;
 
         // Freeze the boss and stop any unfinished attack.
@@ -3529,64 +3579,6 @@ draw();
         stopBossMusic();
       }
 
-      const deathDuration =
-        getBossDeathDuration(
-          boss.def.id
-        );
-
-      // Show the victory cue near the end of the cinematic instead of
-      // covering the beginning of the death animation.
-      const victoryCueFrame =
-        Math.max(
-          60,
-          deathDuration - 55
-        );
-
-      if (
-        boss.hp <= 0 &&
-        boss.deathTimer >=
-          victoryCueFrame &&
-        !boss.state
-          .deathVictoryCuePlayed
-      ) {
-        boss.state
-          .deathVictoryCuePlayed = true;
-
-        overlayRef.current = {
-          text: "BOSS DEFEATED!",
-          sub:
-            boss.def.id ===
-            "calamitas"
-              ? "The final calamity has fallen."
-              : boss.def.id ===
-                "obliterator"
-              ? "The ancient engine has fallen."
-              : "Victory!",
-          timer: 100
-        };
-
-        playVictory();
-      }
-
-      if (
-        boss.hp <= 0 &&
-        boss.deathTimer >=
-          deathDuration &&
-        !doneRef.current
-      ) {
-        doneRef.current = true;
-
-        onHpUpdate?.(
-          player.hp
-        );
-
-        resultCallbackRef.current?.(finishedResultRef.current ?? battleResult(true));
-        onVictory(
-          player.hp
-        );
-
-        return;
-      }
       if (
         player.hp <= 0 &&
         !cheatSettings.godMode &&
