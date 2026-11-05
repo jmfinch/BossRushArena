@@ -1,4 +1,5 @@
-import { useControllerMenus } from "./game/controller";
+import ControlSettings from "./game/ControlSettings";
+import { useControllerMenus, useControlStatus } from "./game/controller";
 import BattleSummary from "./game/BattleSummary";
 import { PROGRESS_KEY, readProgress, recordClear, formatBattleTime } from "./game/battleProgress";
 import type { BattleResult, Progress } from "./game/battleProgress";
@@ -185,10 +186,11 @@ export default function App() {
     <>
       <style>{`
         body.controller-navigation button:focus, body.controller-navigation a:focus,
-        body.controller-navigation input:focus, body.controller-navigation select:focus {
+        body.controller-navigation input:focus, body.controller-navigation select:focus, body.controller-navigation summary:focus {
           outline: 3px solid #fde047 !important; outline-offset: 3px;
         }
       `}</style>
+      <ControlSettings />
       {introStage !== "intro" && (started ? <GameApp /> : <TitleScreen ready={introStage === "done"} onPlay={() => setStarted(true)} />)}
       {introStage !== "done" && (
         <div
@@ -290,8 +292,8 @@ function TitleScreen({ ready, onPlay }: { ready: boolean; onPlay: () => void }) 
         <p className="mt-3 text-xs text-slate-400">Click or tap Play to begin</p>
       </div>
       <p className="relative z-10 mt-6 max-w-lg text-xs leading-relaxed text-slate-300">
-        Controller: press a button to connect. Stick / D-pad navigates menus; A / Cross selects.
-        In battle: A / Cross jumps, X / Square or RT attacks, Y / Triangle or RB uses your ability, and Start pauses.
+        Select Game controller above, or press View to switch modes. LS / D-pad navigates; A selects.
+        A jumps, X / RT attacks, Y / LT uses your ability, B dodges, LB / RB switches weapons, RS aims, Menu pauses.
       </p>
       <footer className="relative z-10 mt-8 text-xs text-slate-400">
         <a href="./about.html" className="underline underline-offset-4 hover:text-purple-200">About &amp; Copyright</a>
@@ -302,6 +304,8 @@ function TitleScreen({ ready, onPlay }: { ready: boolean; onPlay: () => void }) 
 }
 
 function GameApp() {
+  const controlStatus = useControlStatus();
+  const xboxPrompts = controlStatus.mode === "controller" && controlStatus.active === "controller";
   const [runAchievements, setRunAchievements] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("boss-rush-run-achievements-v1") ?? "{}");
@@ -544,6 +548,8 @@ function GameApp() {
 const [customRushBossIds, setCustomRushBossIds] =
   useState<string[]>([]);
   const [bossIndex, setBossIndex] = useState(0);
+  const [restartCount, setRestartCount] = useState(0);
+  const restartFight = () => setRestartCount(value => value + 1);
   const [weapon, setWeapon] = useState<WeaponType>("hand_cannon");
 
   const [skin, setSkin] = useState<PlayerSkin>("default");
@@ -1011,7 +1017,7 @@ const handleEndlessGameOver = useCallback(() => {
         </header>
         <p className="mb-2 text-center text-xs text-slate-300">Try attacks, abilities, and pickups on the dummy. Practice doesn’t count toward records.</p>
         <div style={{ width: "min(96vw, max(320px, calc((100dvh - 115px) * 1.7778)), 1200px)", maxWidth: "100%", aspectRatio: "16 / 9" }}>
-          <GameEngine key={weapon} training bossDef={TRAINING_DUMMY} weapon={weapon} skin={skin}
+          <GameEngine onRestart={restartFight} key={`${weapon}-${restartCount}`} training bossDef={TRAINING_DUMMY} weapon={weapon} skin={skin}
             isBossRush={false} bossIndex={0} totalBosses={1}
             onVictory={() => {}} onGameOver={() => {}} onExit={() => setScreen("menu")} />
         </div>
@@ -1029,8 +1035,9 @@ const handleEndlessGameOver = useCallback(() => {
           touchAction: "none",
         }}>
           <GameEngine
+            onRestart={restartFight}
             onBattleResult={handleBattleResult}
-            key={selectedBoss.id}
+            key={`${selectedBoss.id}-${restartCount}`}
             bossDef={selectedBoss}
             weapon={weapon}
             skin={skin}
@@ -1058,8 +1065,9 @@ const handleEndlessGameOver = useCallback(() => {
           touchAction: "none",
         }}>
           <GameEngine
+            onRestart={restartFight}
             onBattleResult={handleBattleResult}
-            key={`rush-${rushIndex}`}
+            key={`rush-${rushIndex}-${restartCount}`}
             bossDef={boss}
             weapon={weapon}
             skin={skin}
@@ -2720,8 +2728,9 @@ if (screen === "skins") {
           }}
         >
           <GameEngine
+            onRestart={restartFight}
             onBattleResult={handleBattleResult}
-            key={`endless-${endlessDefeated}-${endlessBoss.id}`}
+            key={`endless-${endlessDefeated}-${endlessBoss.id}-${restartCount}`}
             bossDef={endlessBoss}
             weapon={weapon}
             skin={skin}
@@ -2869,11 +2878,11 @@ if (screen === "skins") {
 
         {/* Controls legend */}
         <div className="mb-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-mono text-slate-400">
-          <span>WASD / Arrows: Move</span>
+          <span>{xboxPrompts ? "LS / D-pad: Move · RS: Aim" : "WASD / Arrows: Move"}</span>
           <span>•</span>
-          <span>W / Space: Jump</span>
+          <span>{xboxPrompts ? "A: Jump · B: Dodge" : "W / Space: Jump"}</span>
           <span>•</span>
-          <span>Z: Attack • X: Ability</span>
+          <span>{xboxPrompts ? "X / RT: Attack · Y / LT: Ability · LB / RB: Weapon" : "Z: Attack • X: Ability"}</span>
         </div>
 
         {/* Boss Rush Banner */}
@@ -3087,7 +3096,7 @@ if (screen === "skins") {
                     <span className="font-black tracking-wide">{choice.name}</span>
                     {selected && <span className="ml-auto text-xs font-mono" style={{ color: accent }}>EQUIPPED</span>}
                   </div>
-                  <div className="mt-1 pl-9 text-[10px] font-mono text-slate-400">{choice.detail}</div>
+                  <div className="mt-1 pl-9 text-[10px] font-mono text-slate-400">{xboxPrompts ? choice.detail.replace("X:", "Y / LT:") : choice.detail}</div>
                 </button>
               );
             })}
@@ -4004,3 +4013,4 @@ if (screen === "skins") {
     </div>
   );
 }
+

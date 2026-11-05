@@ -117,6 +117,7 @@ interface Props {
   onBattleResult?: (result: BattleResult) => void;
   onGameOver: () => void;
   onExit: () => void;
+  onRestart?: () => void;
   playerHp?: number;
   onHpUpdate?: (hp: number) => void;
   playerUpgrades?: PlayerUpgradeState;
@@ -251,6 +252,7 @@ export default function GameEngine({
   onBattleResult,
   onGameOver,
   onExit,
+  onRestart,
   playerHp,
   onHpUpdate,
   playerUpgrades = DEFAULT_PLAYER_UPGRADES,
@@ -259,6 +261,12 @@ export default function GameEngine({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
   const keysRef = useRef<Keys>({ left: false, right: false, up: false, down: false, jump: false, shoot: false, ability: false });
+  const activeWeaponRef = useRef(weapon);
+  const [weaponLabel, setWeaponLabel] = useState(WEAPONS[weapon].name);
+  const dodgeCooldownRef = useRef(0);
+  const dodgeFramesRef = useRef(0);
+  const keyboardDodgeRef = useRef(false);
+  const keyboardWeaponRef = useRef(0);
   const frameRef = useRef<number>(0);
   const hazardFrameRef = useRef<number>(0);
   const abilityWasDownRef = useRef(false);
@@ -607,6 +615,11 @@ export default function GameEngine({
       return;
     }
     resumeAudio();
+    if (!e.repeat && !pausedRef.current) {
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight") keyboardDodgeRef.current = true;
+      if (e.code === "KeyQ") keyboardWeaponRef.current = -1;
+      if (e.code === "KeyE") keyboardWeaponRef.current = 1;
+    }
     if (e.code === "Tab") {
       e.preventDefault();
       setPaused(p => { if (p) setShowSettings(false); return !p; });
@@ -637,9 +650,16 @@ export default function GameEngine({
   }, []);
 
   useEffect(() => {
+    const clearKeys = () => {
+      keysRef.current = { left: false, right: false, up: false, down: false, jump: false, shoot: false, ability: false };
+      keyboardDodgeRef.current = false;
+      keyboardWeaponRef.current = 0;
+    };
+    window.addEventListener("blur", clearKeys);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
     return () => {
+      window.removeEventListener("blur", clearKeys);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
@@ -667,7 +687,7 @@ export default function GameEngine({
     }
     function battleResult(won: boolean): BattleResult {
       return {
-        bossId: bossDef.id, bossName: bossDef.name, weapon,
+        bossId: bossDef.id, bossName: bossDef.name, weapon: activeWeaponRef.current,
         ...battleStatsRef.current, won,
         assisted: cheatSettings.damageMultiplier !== 1 || cheatSettings.speedMultiplier !== 1 ||
           cheatSettings.healthMultiplier !== 1 || cheatSettings.flying ||
@@ -679,6 +699,14 @@ export default function GameEngine({
       const p = playerRef.current;
       const keyboard = keysRef.current;
       const pad = controller.input.current;
+      const switchDirection = Number(pad.nextWeapon) - Number(pad.previousWeapon) || keyboardWeaponRef.current;
+      keyboardWeaponRef.current = 0;
+      if (switchDirection) {
+        const weapons = Object.keys(WEAPONS) as WeaponType[];
+        activeWeaponRef.current = weapons[(weapons.indexOf(activeWeaponRef.current) + switchDirection + weapons.length) % weapons.length];
+        setWeaponLabel(WEAPONS[activeWeaponRef.current].name);
+      }
+      const weapon = activeWeaponRef.current;
       const k: Keys = {
         left: keyboard.left || pad.left, right: keyboard.right || pad.right,
         up: keyboard.up || pad.up, down: keyboard.down || pad.down,
@@ -686,6 +714,15 @@ export default function GameEngine({
         ability: keyboard.ability || pad.ability,
       };
       const frame = frameRef.current;
+      const moveX = keyboard.left || keyboard.right ? Number(keyboard.right) - Number(keyboard.left) : pad.moveX;
+      const moveY = keyboard.up || keyboard.down ? Number(keyboard.down) - Number(keyboard.up) : pad.moveY || (pad.jump ? -1 : 0);
+      if (dodgeCooldownRef.current > 0) dodgeCooldownRef.current--;
+      if ((pad.dodge || keyboardDodgeRef.current) && dodgeCooldownRef.current <= 0) {
+        dodgeFramesRef.current = 10;
+        dodgeCooldownRef.current = 60;
+        p.iframes = Math.max(p.iframes, 12);
+      }
+      keyboardDodgeRef.current = false;
       if (swordSwingRef.current > 0) swordSwingRef.current--;
       tickBow(bowRef.current, elapsedFrameMs);
 
@@ -707,25 +744,11 @@ export default function GameEngine({
         cheatSettings.flying
       ) {
         // ── SWIMMING / CHEAT FLYING MODE ───────────────────────────────────────
-        if (k.left)       { p.vel.x = -upgradedPlayerSpeed; p.facing = -1; }
-        else if (k.right) { p.vel.x =  upgradedPlayerSpeed; p.facing =  1; }
+        if (moveX !== 0) { p.vel.x = moveX * upgradedPlayerSpeed; p.facing = moveX < 0 ? -1 : 1; }
         else p.vel.x *= 0.82;
-        if (
-          k.up ||
-          (
-            (
-              cheatSettings.flying ||
-              bossDef.id === "cateus" ||
-              bossDef.id === "arceus"
-            ) &&
-            k.jump
-          )
-        ) {
-          p.vel.y =
-            -upgradedPlayerSpeed;
-        }
-        else if (k.down)  p.vel.y =  upgradedPlayerSpeed;
+        if (moveY !== 0) p.vel.y = moveY * upgradedPlayerSpeed;
         else p.vel.y *= 0.88;
+        if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
         p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
         p.pos.y = Math.max(0, Math.min(CANVAS_H - p.h - 30, p.pos.y));
@@ -734,14 +757,14 @@ export default function GameEngine({
       
       else {
         // ── NORMAL LAND MOVEMENT ───────────────────────────────────────────────
-        if (k.left)       { p.vel.x = -upgradedPlayerSpeed; p.facing = -1; }
-        else if (k.right) { p.vel.x =  upgradedPlayerSpeed; p.facing =  1; }
+        if (moveX !== 0) { p.vel.x = moveX * upgradedPlayerSpeed; p.facing = moveX < 0 ? -1 : 1; }
         else p.vel.x *= 0.75;
         
         if ((k.left || k.right) && p.onGround) playStep(p.onGround);
         
         if (k.up && p.onGround) { p.vel.y = upgradedJump; p.onGround = false; }
         p.vel.y += GRAVITY;
+        if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
         p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
         p.onGround = false;
@@ -826,6 +849,8 @@ export default function GameEngine({
         }
       }
 
+      if (Math.abs(pad.aimX) > 0.01) p.facing = pad.aimX < 0 ? -1 : 1;
+      const aim = Math.hypot(pad.aimX, pad.aimY) > 0 ? { x: pad.aimX, y: pad.aimY } : undefined;
       const abilityPressed = k.ability && !abilityWasDownRef.current;
       abilityWasDownRef.current = k.ability;
       if (abilityCooldownRef.current > 0) abilityCooldownRef.current--;
@@ -876,7 +901,7 @@ export default function GameEngine({
           );
         if (["sword", "daggers", "greatsword", "spear"].includes(weapon)) swordSwingRef.current = 12;
         projectilesRef.current.push(...createWeaponAttack(
-          weapon, p, Math.round(normalAttackDamage * WEAPONS[weapon].damage / 10 * (boostRef.current.powerUntil > boostRef.current.elapsed ? 1.25 : 1)), false, pid
+          weapon, p, Math.round(normalAttackDamage * WEAPONS[weapon].damage / 10 * (boostRef.current.powerUntil > boostRef.current.elapsed ? 1.25 : 1)), false, pid, aim
         ));
         playPlayerShoot();
       }
@@ -921,7 +946,7 @@ export default function GameEngine({
           p.vel.x = p.facing * (weapon === "daggers" ? 18 : 14);
           p.vel.y = Math.min(p.vel.y, -2);
         }
-        projectilesRef.current.push(...createWeaponAttack(weapon, p, Math.round(abilityDamage * (boostRef.current.powerUntil > boostRef.current.elapsed ? 1.25 : 1)), true, pid));
+        projectilesRef.current.push(...createWeaponAttack(weapon, p, Math.round(abilityDamage * (boostRef.current.powerUntil > boostRef.current.elapsed ? 1.25 : 1)), true, pid, aim));
         playPlayerShoot();
       }
 
@@ -2751,7 +2776,15 @@ else if (
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
       // Player
-      drawPlayer(ctx, player, frame, weapon, skin, swordSwingRef.current );
+      drawPlayer(ctx, player, frame, activeWeaponRef.current, skin, swordSwingRef.current );
+      const aim = controller.input.current;
+      if (Math.hypot(aim.aimX, aim.aimY) > 0 && ["hand_cannon", "bow", "staff", "spear"].includes(activeWeaponRef.current)) {
+        const length = Math.hypot(aim.aimX, aim.aimY);
+        const x = player.pos.x + player.w / 2 + aim.aimX / length * 90;
+        const y = player.pos.y + player.h / 2 + aim.aimY / length * 90;
+        ctx.save(); ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.moveTo(x - 11, y); ctx.lineTo(x + 11, y); ctx.moveTo(x, y - 11); ctx.lineTo(x, y + 11); ctx.stroke(); ctx.restore();
+      }
 
       // HUD
       drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
@@ -2805,7 +2838,7 @@ else if (
       }
       ctx.restore();
 
-      if (weapon === "bow") {
+      if (activeWeaponRef.current === "bow") {
         const ammo = bowRef.current;
         ctx.save();
         ctx.font = "bold 18px monospace";
@@ -2864,6 +2897,7 @@ else if (
 
     function gameLoop() {
       const now = performance.now();
+      controller.poll(now);
       elapsedFrameMs = Math.min(100, Math.max(0, now - previousFrameTime));
       previousFrameTime = now;
       if (doneRef.current) return;
@@ -3630,7 +3664,7 @@ draw();
 
       {controller.connected && !paused && (
         <div style={{ position: "absolute", top: 6, left: 8, pointerEvents: "none", color: "#e0e7ff", background: "rgba(0,0,0,.65)", padding: "4px 8px", borderRadius: 6, fontSize: "clamp(9px, 1.4vw, 12px)", maxWidth: "80%" }}>
-          Stick / D-pad: Move · A / Cross: Jump · X / Square / RT: Attack · Y / Triangle / RB: Ability · Start: Pause
+          {weaponLabel} · LS: Move · RS: Aim · A: Jump · X / RT: Attack · Y / LT: Ability · B: Dodge · LB / RB: Weapon · Menu: Pause
         </div>
       )}
 
@@ -3966,6 +4000,9 @@ draw();
                   <PauseBtn color="#6366f1" hoverColor="#4f46e5" onClick={handleResume}>
                     ▶ Resume
                   </PauseBtn>
+                  {onRestart && <PauseBtn color="#155e75" hoverColor="#0e7490" onClick={onRestart}>
+                    X · Restart Fight
+                  </PauseBtn>}
                   <PauseBtn color="#374151" hoverColor="#1f2937" onClick={() => setShowSettings(true)}>
                     ⚙ Settings
                   </PauseBtn>
@@ -3975,7 +4012,7 @@ draw();
                 </div>
 
                 <div style={{ marginTop: 18, textAlign: "center", color: "#4b5563", fontSize: 11 }}>
-                  {isTouchDevice ? "Tap Resume to continue" : "Press Tab to resume"}
+                  {controller.connected ? "Menu: Resume · B: Back · X: Restart" : isTouchDevice ? "Tap Resume to continue" : "Press Tab to resume"}
                 </div>
               </>
             ) : (
@@ -3983,7 +4020,8 @@ draw();
               <>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
                   <button
-                    onClick={() => setShowSettings(false)}
+                    aria-label="Back to pause menu"
+                    onClick={() => { setShowSettings(false); setRemapping(null); }}
                     style={{ background: "none", border: "none", color: "#818cf8", cursor: "pointer", fontSize: 20, lineHeight: 1, padding: 0 }}
                   >
                     ←
@@ -4164,3 +4202,4 @@ function PauseBtn({ children, onClick, color, hoverColor }: {
     </button>
   );
 }
+

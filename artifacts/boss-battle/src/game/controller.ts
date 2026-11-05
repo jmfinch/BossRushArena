@@ -1,128 +1,179 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { compatiblePad, emptyControllerInput, readController, rising } from "./controllerInput";
+import type { ControlMode, ControllerInput } from "./controllerInput";
+export { emptyControllerInput, readController } from "./controllerInput";
 
-export type ControllerInput = { left: boolean; right: boolean; up: boolean; down: boolean; jump: boolean; shoot: boolean; ability: boolean };
-export const emptyControllerInput = (): ControllerInput => ({ left: false, right: false, up: false, down: false, jump: false, shoot: false, ability: false });
-
-// Standard Gamepad API layout: Xbox / PlayStation / compatible controllers.
-export function readController(pad: Gamepad): ControllerInput {
-  const pressed = (index: number) => !!pad.buttons[index]?.pressed;
-  const x = pad.axes[0] || 0;
-  const y = pad.axes[1] || 0;
-  const jump = pressed(0);
-  return {
-    left: x < -0.25 || pressed(14),
-    right: x > 0.25 || pressed(15),
-    up: y < -0.25 || pressed(12) || jump,
-    down: y > 0.25 || pressed(13),
-    jump,
-    shoot: pressed(2) || pressed(7),
-    ability: pressed(3) || pressed(5),
-  };
+const MODE_KEY = "boss-rush-control-mode-v1";
+function savedMode(): ControlMode {
+  try { return localStorage.getItem(MODE_KEY) === "controller" ? "controller" : "browser"; }
+  catch { return "browser"; }
 }
-
-function pads(): Gamepad[] {
-  try {
-    return Array.from(navigator.getGamepads?.() ?? []).filter(
-      (pad): pad is Gamepad => !!pad && pad.connected && pad.mapping === "standard",
-    );
-  } catch {
-    return [];
+let status = { mode: savedMode(), connected: false, name: "", active: "browser" as ControlMode };
+const listeners = new Set<() => void>();
+function publish(next: Partial<typeof status>) {
+  if (Object.entries(next).every(([key, value]) => status[key as keyof typeof status] === value)) return;
+  status = { ...status, ...next };
+  listeners.forEach(listener => listener());
+}
+export function setControlMode(mode: ControlMode) {
+  try { localStorage.setItem(MODE_KEY, mode); } catch { /* Session mode still works. */ }
+  publish({ mode, active: mode });
+  document.body.classList.toggle("controller-navigation", mode === "controller");
+}
+export function useControlStatus() {
+  return useSyncExternalStore(callback => { listeners.add(callback); return () => { listeners.delete(callback); }; }, () => status);
+}
+let selectedIndex: number | null = null;
+let previousToggle = true;
+let lastPoll = -1;
+let latest = emptyControllerInput();
+let previousActivity = "";
+export function pollController(now: number): ControllerInput {
+  if (now === lastPoll) return latest;
+  lastPoll = now;
+  let available: Gamepad[] = [];
+  try { available = Array.from(navigator.getGamepads?.() ?? []).filter(compatiblePad); } catch { /* Browser policy may block the API. */ }
+  // Prefer the controller being used, rather than an idle virtual controller in slot zero.
+  const used = available.find(pad => pad.buttons.some(button => button.pressed) || pad.axes.some(axis => Math.abs(axis) > 0.3));
+  const pad = used ?? available.find(item => item.index === selectedIndex) ?? available[0];
+  const changed = selectedIndex !== (pad?.index ?? null);
+  selectedIndex = pad?.index ?? null;
+  publish({ connected: !!pad, name: pad?.id ?? "" });
+  const raw = pad ? readController(pad) : emptyControllerInput();
+  const focused = !document.hidden && document.hasFocus();
+  if (changed || !focused) previousToggle = raw.toggleMode;
+  if (focused && rising(raw.toggleMode, previousToggle)) setControlMode(status.mode === "browser" ? "controller" : "browser");
+  previousToggle = raw.toggleMode;
+  const activity = JSON.stringify(raw);
+  if (focused && status.mode === "controller" && activity !== previousActivity &&
+      (Object.values(raw).some(value => value === true) || Math.abs(raw.moveX) + Math.abs(raw.moveY) + Math.abs(raw.aimX) + Math.abs(raw.aimY) > 0)) {
+    publish({ active: "controller" });
+    document.body.classList.add("controller-navigation");
   }
+  previousActivity = activity;
+  latest = focused && status.mode === "controller" ? raw : emptyControllerInput();
+  return latest;
 }
 
+// Called by the engine before its pause/cinematic branches, so Start can always resume.
 export function useBattleController(onPause: () => void, onDisconnect: () => void) {
   const input = useRef(emptyControllerInput());
+  const previous = useRef(emptyControllerInput());
+  const wasConnected = useRef(false);
+  const primed = useRef(false);
   const callbacks = useRef({ onPause, onDisconnect });
   callbacks.current = { onPause, onDisconnect };
-  const [connected, setConnected] = useState(false);
-  useEffect(() => {
-    let frame = 0;
-    let previousStart = true;
-    let hadPad = false;
-    let activeIndex: number | null = null;
-    function poll() {
-      const available = pads();
-      const pad = available.find(item => item.index === activeIndex) ?? available[0];
-      const hasPad = !!pad;
-      if (hasPad !== hadPad) {
-        setConnected(hasPad);
-        if (hadPad && !hasPad) callbacks.current.onDisconnect();
-        previousStart = true; // Do not carry Start across screens or connections.
-      }
-      hadPad = hasPad;
-      activeIndex = pad?.index ?? null;
-      input.current = pad && !document.hidden && document.hasFocus()
-        ? readController(pad) : emptyControllerInput();
-      const start = !!pad?.buttons[9]?.pressed;
-      if (!document.hidden && document.hasFocus() && start && !previousStart) callbacks.current.onPause();
-      previousStart = start;
-      frame = requestAnimationFrame(poll);
+  const controlStatus = useControlStatus();
+  const connected = controlStatus.connected && controlStatus.mode === "controller" && controlStatus.active === "controller";
+  const poll = (now: number) => {
+    const raw = pollController(now);
+    if (wasConnected.current && !status.connected && status.mode === "controller") callbacks.current.onDisconnect();
+    if (!primed.current || (!wasConnected.current && status.connected) || document.hidden || !document.hasFocus()) {
+      previous.current = raw;
+      primed.current = true;
     }
-    frame = requestAnimationFrame(poll);
-    const clear = () => { input.current = emptyControllerInput(); };
-    window.addEventListener("blur", clear);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("blur", clear);
-      clear();
+    wasConnected.current = status.connected;
+    input.current = { ...raw,
+      jump: rising(raw.jump, previous.current.jump), dodge: rising(raw.dodge, previous.current.dodge),
+      nextWeapon: rising(raw.nextWeapon, previous.current.nextWeapon), previousWeapon: rising(raw.previousWeapon, previous.current.previousWeapon),
     };
-  }, []);
-  return { input, connected };
+    // A jumps once per press. Up on the stick remains available for swimming.
+    input.current.up = raw.moveY < 0 || input.current.jump;
+    if (rising(raw.pause, previous.current.pause)) callbacks.current.onPause();
+    previous.current = raw;
+  };
+  return { input, connected, poll };
 }
 
-// Menus use real focus and click events, preserving keyboard and touch support.
+function visibleControls(scope: ParentNode): HTMLElement[] {
+  return Array.from(scope.querySelectorAll<HTMLElement>(
+    "button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [role='button'][tabindex]",
+  )).filter(element => element.getClientRects().length > 0 &&
+    !element.closest("[inert], [aria-hidden='true'], [data-control-settings]") && getComputedStyle(element).visibility !== "hidden");
+}
+function focus(element: HTMLElement) {
+  element.focus({ preventScroll: true });
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function adjust(element: HTMLElement, direction: number) {
+  if (element instanceof HTMLSelectElement) {
+    const options = Array.from(element.options).filter(option => !option.disabled);
+    const index = options.findIndex(option => option.value === element.value);
+    const option = options[(index + direction + options.length) % options.length];
+    if (option) { element.value = option.value; element.dispatchEvent(new Event("change", { bubbles: true })); }
+    return true;
+  }
+  if (element instanceof HTMLInputElement && (element.type === "range" || element.type === "number")) {
+    const step = Number(element.step) || 1;
+    const min = element.min === "" ? 0 : Number(element.min);
+    const max = element.max === "" ? 100 : Number(element.max);
+    const value = Math.min(max, Math.max(min, Number(element.value) + direction * step));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, String(value));
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  }
+  return false;
+}
 export function useControllerMenus() {
   useEffect(() => {
-    let frame = 0;
-    let previousConfirm = true;
-    let previousDirection = 0;
-    let nextMove = 0;
+    let frame = 0, previous = emptyControllerInput(), nextMove = 0, lastDirection = 0;
+    let first = true, lastScope: ParentNode | null = null;
+    const browserActivity = () => { publish({ active: "browser" }); document.body.classList.remove("controller-navigation"); };
+    const clearFocus = () => { previous = emptyControllerInput(); first = true; };
     function poll(now: number) {
-      const pad = pads()[0];
-      const confirm = !!pad?.buttons[0]?.pressed;
+      const raw = pollController(now);
       const battle = document.querySelector("[data-controller-battle]");
-      const scope = document.querySelector("[data-controller-menu]") ?? document;
-      const enabled = !document.hidden && document.hasFocus() && (!battle || scope !== document);
-      if (pad && enabled) {
-        const x = pad.axes[0] || 0;
-        const y = pad.axes[1] || 0;
-        const direction = pad.buttons[13]?.pressed || pad.buttons[15]?.pressed || y > 0.5 || x > 0.5
-          ? 1 : pad.buttons[12]?.pressed || pad.buttons[14]?.pressed || y < -0.5 || x < -0.5 ? -1 : 0;
-        const controls = Array.from(scope.querySelectorAll<HTMLElement>(
-          "button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)",
-        )).filter(element => element.getClientRects().length > 0 && !element.closest("[inert], [aria-hidden='true']"));
-        const current = controls.indexOf(document.activeElement as HTMLElement);
-        if (direction && (direction !== previousDirection || now >= nextMove) && controls.length) {
-          const index = current < 0 ? (direction > 0 ? 0 : controls.length - 1)
-            : (current + direction + controls.length) % controls.length;
-          document.body.classList.add("controller-navigation");
-          controls[index].focus({ preventScroll: true });
-          controls[index].scrollIntoView({ block: "nearest", inline: "nearest" });
-          nextMove = now + (direction !== previousDirection ? 350 : 150);
+      const menus = document.querySelectorAll("[data-controller-menu], [role='dialog'][aria-modal='true']");
+      const scope: ParentNode = menus.length ? menus[menus.length - 1] : document;
+      if (first || scope !== lastScope) { previous = raw; first = false; lastScope = scope; }
+      const enabled = status.mode === "controller" && !document.hidden && document.hasFocus() && (!battle || scope !== document);
+      if (enabled) {
+        const controls = visibleControls(scope);
+        let current = controls.indexOf(document.activeElement as HTMLElement);
+        const vertical = Math.abs(raw.moveY) > 0.5 ? Math.sign(raw.moveY) : 0;
+        const horizontal = Math.abs(raw.moveX) > 0.5 ? Math.sign(raw.moveX) : 0;
+        const direction = vertical || horizontal;
+        if (controls.length && current < 0 && status.active === "controller") { focus(controls[0]); current = 0; }
+        if (direction && (direction !== lastDirection || now >= nextMove) && controls.length) {
+          if (!horizontal || vertical || !adjust(controls[Math.max(0, current)], horizontal)) {
+            focus(controls[(current + direction + controls.length) % controls.length]);
+          }
+          nextMove = now + (direction === lastDirection ? 140 : 350);
         }
-        if (confirm && !previousConfirm && controls.length) {
-          const target = controls[current < 0 ? 0 : current];
-          document.body.classList.add("controller-navigation");
-          target.focus({ preventScroll: true });
-          if (target instanceof HTMLSelectElement) {
-            target.selectedIndex = (target.selectedIndex + 1) % target.options.length;
-            target.dispatchEvent(new Event("change", { bubbles: true }));
-          } else if (target instanceof HTMLInputElement && target.type === "range") {
-            const step = Number(target.step) || 1;
-            const min = Number(target.min) || 0;
-            const max = Number(target.max) || 100;
-            const value = Number(target.value) + step;
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(target, String(value > max ? min : value));
-            target.dispatchEvent(new Event("input", { bubbles: true }));
-            target.dispatchEvent(new Event("change", { bubbles: true }));
-          } else target.click();
+        const target = controls.find(element => element === document.activeElement) ?? controls[0];
+        if (target && rising(raw.confirm, previous.confirm)) {
+          if (target instanceof HTMLSelectElement) adjust(target, 1);
+          else target.click();
         }
-        previousDirection = direction;
-      } else previousDirection = 0;
-      previousConfirm = confirm;
+        if (rising(raw.back, previous.back)) {
+          const back = controls.find(element => /back|cancel|close|resume|exit to menu/i.test((element.textContent ?? "") + " " + (element.getAttribute("aria-label") ?? "")));
+          back?.click();
+        }
+        if (!battle && rising(raw.pause, previous.pause)) {
+          controls.find(element => /^(play|start|try again|restart)/i.test(element.textContent?.trim() ?? ""))?.click();
+        }
+        if (rising(raw.restart, previous.restart)) {
+          controls.find(element => /restart|try again/i.test(element.textContent ?? ""))?.click();
+        }
+        lastDirection = direction;
+      } else lastDirection = 0;
+      previous = raw;
       frame = requestAnimationFrame(poll);
     }
     frame = requestAnimationFrame(poll);
-    return () => cancelAnimationFrame(frame);
+    window.addEventListener("keydown", browserActivity);
+    window.addEventListener("pointerdown", browserActivity);
+    window.addEventListener("blur", clearFocus);
+    window.addEventListener("gamepadconnected", clearFocus);
+    window.addEventListener("gamepaddisconnected", clearFocus);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", browserActivity);
+      window.removeEventListener("pointerdown", browserActivity);
+      window.removeEventListener("blur", clearFocus);
+      window.removeEventListener("gamepadconnected", clearFocus);
+      window.removeEventListener("gamepaddisconnected", clearFocus);
+    };
   }, []);
 }

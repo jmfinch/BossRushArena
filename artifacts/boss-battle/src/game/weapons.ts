@@ -28,13 +28,16 @@ export function spendArrow(state: BowState): boolean {
 }
 
 export function createWeaponAttack(
-  weapon: WeaponType, player: Player, damage: number, special: boolean, nextId: () => number
+  weapon: WeaponType, player: Player, damage: number, special: boolean, nextId: () => number, aim?: { x: number; y: number }
 ): Projectile[] {
   const facing = player.facing;
+  const canAim = weapon === "hand_cannon" || weapon === "bow" || weapon === "staff" || (weapon === "spear" && special);
+  const magnitude = aim ? Math.hypot(aim.x, aim.y) : 0;
+  const direction = canAim && aim && magnitude > 0 ? { x: aim.x / magnitude, y: aim.y / magnitude } : { x: facing, y: 0 };
   const x = player.pos.x + player.w / 2;
   const y = player.pos.y + player.h / 2;
   const shot = (offset: number, speed: number, radius: number, life: number, type: Projectile["type"], color: string, vy = 0): Projectile => ({
-    id: nextId(), pos: { x: x + facing * offset, y }, vel: { x: facing * speed, y: vy },
+    id: nextId(), pos: { x: x + direction.x * offset, y: y + direction.y * offset }, vel: { x: direction.x * speed - direction.y * vy, y: direction.y * speed + direction.x * vy },
     radius, damage, color, fromBoss: false, life, type,
   });
   switch (weapon) {
@@ -49,3 +52,4 @@ export function createWeaponAttack(
     case "hand_cannon": return [shot(special ? 22 : 16, special ? 18.9 : 14, special ? 17 : 6, 120, special ? "big_orb" : "normal", special ? "#f59e0b" : "#a5f3fc")];
   }
 }
+
