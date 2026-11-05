@@ -2880,7 +2880,7 @@ if (screen === "skins") {
         <div className="mb-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-mono text-slate-400">
           <span>{xboxPrompts ? "LS / D-pad: Move · RS: Aim" : "WASD / Arrows: Move"}</span>
           <span>•</span>
-          <span>{xboxPrompts ? "A: Jump · B: Dodge" : "W / Space: Jump"}</span>
+          <span>{xboxPrompts ? "A: Jump · B: Dodge" : "Space: Jump"}</span>
           <span>•</span>
           <span>{xboxPrompts ? "X / RT: Attack · Y / LT: Ability · LB / RB: Weapon" : "Z: Attack • X: Ability"}</span>
         </div>

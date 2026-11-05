@@ -28,7 +28,7 @@ export function readController(pad: Pick<Gamepad, "buttons" | "axes">): Controll
   const dy = Number(pressed(13)) - Number(pressed(12));
   const moveX = dx || sx, moveY = dy || sy;
   return {
-    left: moveX < 0, right: moveX > 0, up: moveY < 0 || pressed(0), down: moveY > 0,
+    left: moveX < 0, right: moveX > 0, up: moveY < 0, down: moveY > 0,
     jump: pressed(0), shoot: pressed(2) || pressed(7), ability: pressed(3) || pressed(6),
     dodge: pressed(1), previousWeapon: pressed(4), nextWeapon: pressed(5),
     pause: pressed(9), back: pressed(1), confirm: pressed(0), restart: pressed(2), toggleMode: pressed(8),

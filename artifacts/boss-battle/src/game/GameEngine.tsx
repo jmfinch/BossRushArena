@@ -575,7 +575,7 @@ export default function GameEngine({
     useCallback(
       (
         key:
-          | "up"
+          | "jump"
           | "shoot"
           | "ability",
         down: boolean
@@ -630,7 +630,8 @@ export default function GameEngine({
     const kb = keybindsRef.current;
     if (e.code === kb.left  || e.code === "ArrowLeft")  k.left  = true;
     if (e.code === kb.right || e.code === "ArrowRight") k.right = true;
-    if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = true;
+    if (e.code === kb.jump) k.jump = true;
+    if (e.code === "ArrowUp" || e.code === "KeyW") k.up = true;
     if (e.code === "ArrowDown" || e.code === "KeyS") k.down = true;
     if (e.code === "KeyX") k.ability = true;
     // Space is jump/swim-up only; shooting stays on the configured shoot key.
@@ -643,7 +644,8 @@ export default function GameEngine({
     const kb = keybindsRef.current;
     if (e.code === kb.left  || e.code === "ArrowLeft")  k.left  = false;
     if (e.code === kb.right || e.code === "ArrowRight") k.right = false;
-    if (e.code === kb.jump  || e.code === "ArrowUp" || e.code === "KeyW") k.up = false;
+    if (e.code === kb.jump) k.jump = false;
+    if (e.code === "ArrowUp" || e.code === "KeyW") k.up = false;
     if (e.code === "ArrowDown" || e.code === "KeyS") k.down = false;
     if (e.code === "KeyX") k.ability = false;
     if (e.code === kb.shoot && e.code !== "Space") k.shoot = false;
@@ -715,7 +717,7 @@ export default function GameEngine({
       };
       const frame = frameRef.current;
       const moveX = keyboard.left || keyboard.right ? Number(keyboard.right) - Number(keyboard.left) : pad.moveX;
-      const moveY = keyboard.up || keyboard.down ? Number(keyboard.down) - Number(keyboard.up) : pad.moveY || (pad.jump ? -1 : 0);
+      const moveY = keyboard.up || keyboard.jump || keyboard.down ? Number(keyboard.down) - Number(keyboard.up || keyboard.jump) : pad.moveY || (pad.jump ? -1 : 0);
       if (dodgeCooldownRef.current > 0) dodgeCooldownRef.current--;
       if ((pad.dodge || keyboardDodgeRef.current) && dodgeCooldownRef.current <= 0) {
         dodgeFramesRef.current = 10;
@@ -762,7 +764,7 @@ export default function GameEngine({
         
         if ((k.left || k.right) && p.onGround) playStep(p.onGround);
         
-        if (k.up && p.onGround) { p.vel.y = upgradedJump; p.onGround = false; }
+        if (k.jump && p.onGround) { p.vel.y = upgradedJump; p.onGround = false; }
         p.vel.y += GRAVITY;
         if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
@@ -3897,13 +3899,13 @@ draw();
                 }}
                 onDown={() =>
                   setMobileKey(
-                    "up",
+                    "jump",
                     true
                   )
                 }
                 onUp={() =>
                   setMobileKey(
-                    "up",
+                    "jump",
                     false
                   )
                 }

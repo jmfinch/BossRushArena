@@ -77,8 +77,8 @@ export function useBattleController(onPause: () => void, onDisconnect: () => voi
       jump: rising(raw.jump, previous.current.jump), dodge: rising(raw.dodge, previous.current.dodge),
       nextWeapon: rising(raw.nextWeapon, previous.current.nextWeapon), previousWeapon: rising(raw.previousWeapon, previous.current.previousWeapon),
     };
-    // A jumps once per press. Up on the stick remains available for swimming.
-    input.current.up = raw.moveY < 0 || input.current.jump;
+    // Up is directional movement only; A is the separate jump action.
+    input.current.up = raw.moveY < 0;
     if (rising(raw.pause, previous.current.pause)) callbacks.current.onPause();
     previous.current = raw;
   };

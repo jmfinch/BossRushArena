@@ -45,3 +45,12 @@ test("right stick aims projectiles while melee attacks keep their facing", () =>
   const normal = createWeaponAttack("hand_cannon", player, 10, false, () => ++id)[0];
   assert.equal(normal.vel.x, 14); assert.equal(normal.vel.y, 0);
 });
+
+test("stick and D-pad up are movement, while only A requests a jump", () => {
+  const stickUp = readController(pad([], [0, -1, 0, 0]));
+  assert.equal(stickUp.up, true); assert.equal(stickUp.jump, false);
+  const dpadUp = readController(pad([12]));
+  assert.equal(dpadUp.up, true); assert.equal(dpadUp.jump, false);
+  const a = readController(pad([0]));
+  assert.equal(a.jump, true); assert.equal(a.up, false); assert.equal(a.moveY, 0);
+});
