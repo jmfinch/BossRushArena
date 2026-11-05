@@ -1,3 +1,4 @@
+import { useBattleController } from "./controller";
 import type { BattleResult } from "./battleProgress";
 
 const BOOST_SPAWN_COOLDOWN_MS = 13_000;
@@ -348,6 +349,14 @@ export default function GameEngine({
   const remappingRef = useRef<keyof Keybinds | null>(null);
 
   useEffect(() => { pausedRef.current = paused; }, [paused]);
+  const controller = useBattleController(
+    () => {
+      resumeAudio();
+      setPaused(value => { if (value) setShowSettings(false); return !value; });
+    },
+    () => setPaused(true),
+  );
+
   useEffect(() => { keybindsRef.current = keybinds; }, [keybinds]);
   useEffect(() => { setAudioMuted(!soundOn); }, [soundOn]);
   useEffect(() => { remappingRef.current = remapping; }, [remapping]);
@@ -668,7 +677,14 @@ export default function GameEngine({
 
     function updatePlayer() {
       const p = playerRef.current;
-      const k = keysRef.current;
+      const keyboard = keysRef.current;
+      const pad = controller.input.current;
+      const k: Keys = {
+        left: keyboard.left || pad.left, right: keyboard.right || pad.right,
+        up: keyboard.up || pad.up, down: keyboard.down || pad.down,
+        jump: keyboard.jump || pad.jump, shoot: keyboard.shoot || pad.shoot,
+        ability: keyboard.ability || pad.ability,
+      };
       const frame = frameRef.current;
       if (swordSwingRef.current > 0) swordSwingRef.current--;
       tickBow(bowRef.current, elapsedFrameMs);
@@ -3581,6 +3597,7 @@ draw();
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
     <div
+      data-controller-battle
       style={{
         position: "relative",
         width: "100%",
@@ -3610,6 +3627,12 @@ draw();
         }}
         tabIndex={0}
       />
+
+      {controller.connected && !paused && (
+        <div style={{ position: "absolute", top: 6, left: 8, pointerEvents: "none", color: "#e0e7ff", background: "rgba(0,0,0,.65)", padding: "4px 8px", borderRadius: 6, fontSize: "clamp(9px, 1.4vw, 12px)", maxWidth: "80%" }}>
+          Stick / D-pad: Move · A / Cross: Jump · X / Square / RT: Attack · Y / Triangle / RB: Ability · Start: Pause
+        </div>
+      )}
 
       {/* ── Mobile controls ─────────────────────────────────────────────────── */}
       {isTouchDevice &&
@@ -3910,7 +3933,7 @@ draw();
         )}
 
       {paused && (
-        <div style={{
+        <div data-controller-menu style={{
           position: "absolute", inset: 0,
           background: "rgba(0,0,0,0.65)",
           display: "flex", alignItems: "center", justifyContent: "center",

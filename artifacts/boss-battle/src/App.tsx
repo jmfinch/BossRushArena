@@ -1,3 +1,4 @@
+import { useControllerMenus } from "./game/controller";
 import BattleSummary from "./game/BattleSummary";
 import { PROGRESS_KEY, readProgress, recordClear, formatBattleTime } from "./game/battleProgress";
 import type { BattleResult, Progress } from "./game/battleProgress";
@@ -166,6 +167,8 @@ function getRushRank(
 
 /** Plays once per page load; returning to the menu does not replay it. */
 export default function App() {
+  useControllerMenus();
+
   const [started, setStarted] = useState(false);
   const [introStage, setIntroStage] = useState<"intro" | "reveal" | "done">("intro");
 
@@ -180,11 +183,18 @@ export default function App() {
 
   return (
     <>
+      <style>{`
+        body.controller-navigation button:focus, body.controller-navigation a:focus,
+        body.controller-navigation input:focus, body.controller-navigation select:focus {
+          outline: 3px solid #fde047 !important; outline-offset: 3px;
+        }
+      `}</style>
       {introStage !== "intro" && (started ? <GameApp /> : <TitleScreen ready={introStage === "done"} onPlay={() => setStarted(true)} />)}
       {introStage !== "done" && (
         <div
           className="fixed inset-0 flex items-center justify-center overflow-hidden"
           role="region"
+          data-controller-menu
           aria-label="Chipy Studios presents Boss Rush Arena"
           style={{
             zIndex: 100000,
@@ -279,6 +289,10 @@ function TitleScreen({ ready, onPlay }: { ready: boolean; onPlay: () => void }) 
         </button>
         <p className="mt-3 text-xs text-slate-400">Click or tap Play to begin</p>
       </div>
+      <p className="relative z-10 mt-6 max-w-lg text-xs leading-relaxed text-slate-300">
+        Controller: press a button to connect. Stick / D-pad navigates menus; A / Cross selects.
+        In battle: A / Cross jumps, X / Square or RT attacks, Y / Triangle or RB uses your ability, and Start pauses.
+      </p>
       <footer className="relative z-10 mt-8 text-xs text-slate-400">
         <a href="./about.html" className="underline underline-offset-4 hover:text-purple-200">About &amp; Copyright</a>
         <p className="mt-2">© 2026 Cefwyn · Chipy Studios</p>
