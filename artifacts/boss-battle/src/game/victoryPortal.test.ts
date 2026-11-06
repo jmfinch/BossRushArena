@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createVictoryPortal, enterVictoryPortal, nearVictoryPortal } from "./victoryPortal";
+import { createVictoryPortal, enterVictoryPortal, nearVictoryPortal, portalDeparture, portalThemeForBoss, PORTAL_STYLES } from "./victoryPortal";
 import { FLOOR_Y, PLATFORMS } from "./constants";
 
 test("normal exits stand on the arena floor and run paths keep their destination", () => {
@@ -24,4 +24,43 @@ test("only a fresh Jump press beside the portal enters it", () => {
   assert.equal(enterVictoryPortal(portal, player, true, false), true);
   assert.equal(enterVictoryPortal(portal, { ...player, pos: { x: 50, y: player.pos.y } }, true, false), false);
   assert.equal(enterVictoryPortal(portal, { ...player, pos: { x: player.pos.x, y: 0 } }, true, false), false);
+});
+
+
+test("each requested boss selects its own architecture, with a safe default", () => {
+  const expected = {
+    sandworm: "sand_temple", gorgath: "sky_temple", ignarath: "ember_ascent", void_leviathan: "void_ascent",
+    temple_golem: "stone_dungeon", zyx: "hive", arachnia: "web_cavern", satan: "hell_gate", obliterator: "machine_temple",
+  };
+  for (const [boss, theme] of Object.entries(expected)) assert.equal(portalThemeForBoss(boss), theme);
+  assert.equal(portalThemeForBoss("ukko"), "standard");
+  assert.equal(portalThemeForBoss("unknown"), "standard");
+});
+test("themed exits preserve run routing and the fresh Jump requirement", () => {
+  for (const boss of ["sandworm", "gorgath", "ignarath", "void_leviathan", "temple_golem", "zyx", "arachnia", "satan", "obliterator"]) {
+    for (const destination of ["exit", "next", "finish"] as const) {
+      const portal = createVictoryPortal("standard", false, destination, boss);
+      const player = { pos: { x: portal.x - 14, y: portal.feetY - 44 }, w: 28, h: 44 };
+      assert.equal(portal.destination, destination);
+      assert.equal(enterVictoryPortal(portal, player, true, false), true);
+      assert.equal(enterVictoryPortal(portal, player, true, true), false);
+    }
+  }
+});
+test("ascent moves upward before completion; doorways draw the player inward", () => {
+  for (const boss of ["ignarath", "void_leviathan"]) {
+    const portal = createVictoryPortal("standard", false, "next", boss);
+    assert.equal(PORTAL_STYLES[portal.theme].ascent, true);
+    const start = portalDeparture(portal, 0, 850, 438);
+    const middle = portalDeparture(portal, 45, 850, 438);
+    const end = portalDeparture(portal, 90, 850, 438);
+    assert.equal(start.y, 438); assert.equal(start.alpha, 1);
+    assert.ok(middle.y < start.y); assert.equal(middle.complete, false);
+    assert.equal(end.y, 258); assert.equal(end.x, portal.x);
+    assert.equal(end.complete, true); assert.equal(end.alpha, 0);
+  }
+  const door = createVictoryPortal("standard", false, "exit", "sandworm");
+  const end = portalDeparture(door, 42, 840, 438);
+  assert.equal(end.x, door.x); assert.equal(end.y, door.feetY - 46);
+  assert.ok(end.scale < 1); assert.equal(end.complete, true);
 });

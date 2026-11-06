@@ -1,4 +1,4 @@
-import { createVictoryPortal, drawVictoryPortal, enterVictoryPortal, nearVictoryPortal, type VictoryPortal } from "./victoryPortal";
+import { createVictoryPortal, drawVictoryPortal, enterVictoryPortal, nearVictoryPortal, portalDeparture, type VictoryPortal } from "./victoryPortal";
 import { useBattleController } from "./controller";
 import type { BattleResult } from "./battleProgress";
 
@@ -336,6 +336,7 @@ export default function GameEngine({
   const dummyDamage = useRef({ hits: 0, last: 0, total: 0 });
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(training ? null : { text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
   const victoryPortalRef = useRef<VictoryPortal | null>(null);
+  const portalJourneyRef = useRef<{ frame: number; fromX: number; fromY: number } | null>(null);
   const portalJumpHeldRef = useRef(false);
   const victoryHpRef = useRef<number | null>(null);
   const doneRef = useRef<boolean>(false);
@@ -2787,10 +2788,19 @@ else if (
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
       const portal = victoryPortalRef.current;
-      if (portal) drawVictoryPortal(ctx, portal, frame, nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+      if (portal) drawVictoryPortal(ctx, portal, frame, !portalJourneyRef.current && nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
 
       // Player
+      const journey = portalJourneyRef.current;
+      ctx.save();
+      if (portal && journey) {
+        const pose = portalDeparture(portal, journey.frame, journey.fromX, journey.fromY);
+        const centerX = player.pos.x + player.w / 2, centerY = player.pos.y + player.h / 2;
+        ctx.globalAlpha = pose.alpha;
+        ctx.translate(centerX, centerY); ctx.scale(pose.scale, pose.scale); ctx.translate(-centerX, -centerY);
+      }
       drawPlayer(ctx, player, frame, activeWeaponRef.current, skin, swordSwingRef.current );
+      ctx.restore();
       const aim = controller.input.current;
       if (Math.hypot(aim.aimX, aim.aimY) > 0 && ["hand_cannon", "bow", "staff", "spear"].includes(activeWeaponRef.current)) {
         const length = Math.hypot(aim.aimX, aim.aimY);
@@ -2938,21 +2948,33 @@ if (!training && boss.hp <= 0 && boss.deathTimer > 0) {
     const floating = bossDef.arena === "ocean" || bossDef.id === "cateus" || bossDef.id === "arceus" ||
       ["cateus_sky", "arceus_heaven"].includes(bossDef.arena as string) || cheatSettings.flying;
     const destination = isBossRush ? (bossIndex + 1 < totalBosses ? "next" : "finish") : isEndless ? "next" : "exit";
-    victoryPortalRef.current = createVictoryPortal(bossDef.arena ?? "standard", floating, destination);
+    victoryPortalRef.current = createVictoryPortal(bossDef.arena ?? "standard", floating, destination, bossDef.id);
     // Require a fresh press; holding Jump through the kill must not skip the portal.
     portalJumpHeldRef.current = jumpDown;
     overlayRef.current = null;
   }
   const portal = victoryPortalRef.current;
-  if (portal && enterVictoryPortal(portal, player, jumpDown, portalJumpHeldRef.current)) {
-    doneRef.current = true;
-    onHpUpdate?.(player.hp);
-    resultCallbackRef.current?.(finishedResultRef.current ?? battleResult(true));
-    onVictory(player.hp);
-    return;
+  if (portal && !portalJourneyRef.current && enterVictoryPortal(portal, player, jumpDown, portalJumpHeldRef.current)) {
+    portalJourneyRef.current = { frame: 0, fromX: player.pos.x + player.w / 2, fromY: player.pos.y + player.h / 2 };
+    player.vel.x = 0;
+    player.vel.y = 0;
+  }
+  const journey = portalJourneyRef.current;
+  if (portal && journey) {
+    const departure = portalDeparture(portal, journey.frame++, journey.fromX, journey.fromY);
+    player.pos.x = departure.x - player.w / 2;
+    player.pos.y = departure.y - player.h / 2;
+    if (departure.complete) {
+      doneRef.current = true;
+      onHpUpdate?.(player.hp);
+      resultCallbackRef.current?.(finishedResultRef.current ?? battleResult(true));
+      onVictory(player.hp);
+      return;
+    }
+  } else {
+    updatePlayer(true);
   }
   portalJumpHeldRef.current = jumpDown;
-  updatePlayer(true);
   draw();
   boss.deathTimer++;
   frameRef.current++;

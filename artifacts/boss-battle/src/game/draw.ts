@@ -8243,6 +8243,7 @@ export function drawPlayer(
   if (iframes > 0 && Math.floor(iframes / 4) % 2 === 0) return;
 
   ctx.save();
+  const inheritedAlpha = ctx.globalAlpha;
 
   // Status glow
   if (status?.type === "burn") {
@@ -8300,11 +8301,11 @@ ctx.fillStyle = bodyGrad;
   // Visor
   const vx = facing === 1 ? pos.x + w * 0.5 : pos.x + w * 0.05;
   ctx.fillStyle = "#a5f3fc";
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = inheritedAlpha * 0.85;
   ctx.beginPath();
   ctx.roundRect(vx, pos.y + 6, w * 0.38, 8, 3);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = inheritedAlpha;
 
   // Legs (animated)
   const legAnim = Math.sin(frame * 0.25) * 4;
@@ -19499,4 +19500,5 @@ export function drawArceusArenaBackground(
 
   ctx.globalAlpha = 1;
 }
+
 
