@@ -1,3 +1,4 @@
+import { drawCalamitasSpectators } from "./calamitasSpectators";
 import { CANVAS_H, CANVAS_W, FLOOR_Y, PLATFORMS } from "./constants";
 import type { VictoryPortal } from "./victoryPortal";
 
@@ -98,6 +99,7 @@ export function drawCalamitasHorizon(ctx: CanvasRenderingContext2D, state: Calam
     ctx.fillStyle = i % 3 ? "rgba(244,114,182,.2)" : "rgba(216,180,254,.3)";
     ctx.fillRect(x, y, i % 5 ? 1 : 2, 2);
   }
+  drawCalamitasSpectators(ctx, frame, cameraX);
   // A huge, sharply defined red rim and white-hot core, far behind the walkway.
   ctx.shadowColor = "#fb3255"; ctx.shadowBlur = 28 + intensity * 14;
   ctx.fillStyle = "#ef243c"; ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill();
