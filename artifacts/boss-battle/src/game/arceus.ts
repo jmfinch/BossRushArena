@@ -6,7 +6,7 @@ import {
 } from "./types";
 import {
   CANVAS_H,
-  CANVAS_W,
+  ARENA_W,
 } from "./constants";
 
 let nextArceusProjectileId = 950000;
@@ -490,7 +490,7 @@ const arceusDraw = (
       (
         boss.state
           .arceusBeamX as number | undefined
-      ) ?? CANVAS_W / 2;
+      ) ?? ARENA_W / 2;
 
     const stage =
       (
@@ -577,7 +577,7 @@ const arceusDraw = (
           .arceusEventTimer as number | undefined
       ) ?? 0;
 
-    const centerX = CANVAS_W / 2;
+    const centerX = ARENA_W / 2;
     const centerY = CANVAS_H / 2 - 25;
     const shineStart = 45;
     const shineEnd = shineStart + 600;
@@ -629,7 +629,7 @@ const arceusDraw = (
       ctx.fillRect(
         0,
         0,
-        CANVAS_W,
+        ARENA_W,
         CANVAS_H
       );
     }
@@ -768,7 +768,7 @@ function summonGoldenMinions(
         x:
           120 +
           Math.random() *
-          (CANVAS_W - 240),
+          (ARENA_W - 240),
         y:
           80 +
           Math.random() * 170,
@@ -936,7 +936,7 @@ function goldfallAttack() {
           .arceusGoldfallTimer as number;
 
       const targetX =
-        CANVAS_W / 2 -
+        ARENA_W / 2 -
         boss.def.w / 2;
       const targetY = 24;
 
@@ -984,7 +984,7 @@ function goldfallAttack() {
             x:
               28 +
               Math.random() *
-              (CANVAS_W - 56),
+              (ARENA_W - 56),
             y:
               -40 -
               Math.random() * 70,
@@ -1108,7 +1108,7 @@ function goldenBeamAttack() {
           .arceusBeamTimer as number;
 
       const targetX =
-        CANVAS_W / 2 -
+        ARENA_W / 2 -
         boss.def.w / 2;
       const targetY = 18;
 
@@ -1160,7 +1160,7 @@ function goldenBeamAttack() {
         const beamX =
           45 +
           q *
-          (CANVAS_W - 90);
+          (ARENA_W - 90);
 
         boss.state.arceusBeamX = beamX;
 
@@ -1195,7 +1195,7 @@ function goldenBeamAttack() {
       if (t <= 220) {
         boss.state.arceusBeamStage = "pause";
         boss.state.arceusBeamX =
-          CANVAS_W - 45;
+          ARENA_W - 45;
         return;
       }
 
@@ -1207,9 +1207,9 @@ function goldenBeamAttack() {
           (308 - 221);
 
         const beamX =
-          (CANVAS_W - 45) -
+          (ARENA_W - 45) -
           q *
-          (CANVAS_W - 90);
+          (ARENA_W - 90);
 
         boss.state.arceusBeamX = beamX;
 
@@ -1287,7 +1287,7 @@ function goldenEventAttack() {
           .arceusEventTimer as number;
 
       const centerX =
-        CANVAS_W / 2 -
+        ARENA_W / 2 -
         boss.def.w / 2;
       const centerY =
         CANVAS_H / 2 -
@@ -1333,15 +1333,15 @@ function goldenEventAttack() {
         let y = 0;
 
         if (edge === 0) {
-          x = Math.random() * CANVAS_W;
+          x = Math.random() * ARENA_W;
           y = -20;
         }
         else if (edge === 1) {
-          x = CANVAS_W + 20;
+          x = ARENA_W + 20;
           y = Math.random() * CANVAS_H;
         }
         else if (edge === 2) {
-          x = Math.random() * CANVAS_W;
+          x = Math.random() * ARENA_W;
           y = CANVAS_H + 20;
         }
         else {

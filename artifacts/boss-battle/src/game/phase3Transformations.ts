@@ -1,5 +1,5 @@
 import { BossState } from "./types";
-import { CANVAS_H, CANVAS_W, FLOOR_Y } from "./constants";
+import { CANVAS_H, ARENA_W, FLOOR_Y } from "./constants";
 
 export function getBossPhase3Duration(bossId: string): number {
   if (bossId === "void_leviathan") return 270;
@@ -387,7 +387,7 @@ export function drawBossPhase3Transformation(
     ctx.fillRect(
       0,
       0,
-      CANVAS_W,
+      ARENA_W,
       CANVAS_H
     );
 
@@ -606,14 +606,14 @@ export function drawBossPhase3Transformation(
             (
               i * 83
             ) %
-            (CANVAS_W - 70)
+            (ARENA_W - 70)
           );
 
         startY = 40;
       }
       else if (edge === 1) {
         startX =
-          CANVAS_W - 35;
+          ARENA_W - 35;
 
         startY =
           45 +
@@ -634,7 +634,7 @@ export function drawBossPhase3Transformation(
             (
               i * 97
             ) %
-            (CANVAS_W - 70)
+            (ARENA_W - 70)
           );
 
         startY =
@@ -951,7 +951,7 @@ export function drawBossPhase3Transformation(
         ctx.fillRect(
           0,
           0,
-          CANVAS_W,
+          ARENA_W,
           CANVAS_H
         );
 

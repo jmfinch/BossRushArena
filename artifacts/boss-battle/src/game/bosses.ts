@@ -1,6 +1,6 @@
 import { BossDefinition, BossState, Player, Projectile } from "./types";
 export type { BossDefinition };
-import { CANVAS_W, FLOOR_Y } from "./constants";
+import { ARENA_W, FLOOR_Y } from "./constants";
 
 let nextId = 1000;
 function pid() { return nextId++; }
@@ -54,13 +54,13 @@ const sandwormDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: num
   const segments = 9;
   // Keep a curved, separated body even after the burrow "emerged" flag is set.
   // The former (1 - emerged) spacing collapsed every segment behind the head.
-  const bend = pos.x > CANVAS_W / 2 ? -1 : 1;
+  const bend = pos.x > ARENA_W / 2 ? -1 : 1;
   const baseY = Math.min(FLOOR_Y + 18, pos.y + 174);
   const baseX = pos.x + bend * 100;
   ctx.save();
   // The buried portion belongs below the sand, not over the floor or HUD.
   ctx.beginPath();
-  ctx.rect(0, 0, CANVAS_W, FLOOR_Y);
+  ctx.rect(0, 0, ARENA_W, FLOOR_Y);
   ctx.clip();
   ctx.shadowColor = phase.glowColor;
   ctx.shadowBlur = 12;
@@ -1340,7 +1340,7 @@ export function createBossState(def: BossDefinition): BossState {
   };
   return {
     def: ownDef,
-    pos: { x: CANVAS_W - def.w - 80, y: FLOOR_Y - def.h },
+    pos: { x: ARENA_W - def.w - 80, y: FLOOR_Y - def.h },
     vel: { x: 0, y: 0 },
     hp: def.maxHp,
     maxHp: def.maxHp,

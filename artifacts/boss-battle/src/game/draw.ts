@@ -1,6 +1,6 @@
 import { getTerrainTheme } from "./terrainThemes";
 import { BossState, Player, Projectile, WeaponType, PlayerSkin } from "./types";
-import { CANVAS_W, CANVAS_H, FLOOR_Y, PLATFORMS } from "./constants";
+import { CANVAS_W, ARENA_W, CANVAS_H, FLOOR_Y, PLATFORMS, voidBridgePlatforms } from "./constants";
 import { ALL_BOSSES } from "./bosses";
 
 export function drawBackground(ctx: CanvasRenderingContext2D, gradient: [string, string], frame: number) {
@@ -8,13 +8,13 @@ export function drawBackground(ctx: CanvasRenderingContext2D, gradient: [string,
   grad.addColorStop(0, gradient[0]);
   grad.addColorStop(1, gradient[1]);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Subtle parallax stars/particles
   ctx.save();
   ctx.globalAlpha = 0.18;
   for (let i = 0; i < 60; i++) {
-    const sx = ((i * 137 + frame * 0.3) % CANVAS_W);
+    const sx = ((i * 137 + frame * 0.3) % ARENA_W);
     const sy = ((i * 93) % (CANVAS_H - 120));
     const r = 1 + (i % 3) * 0.5;
     ctx.fillStyle = "#fff";
@@ -32,12 +32,12 @@ export function drawForestBackground(ctx: CanvasRenderingContext2D, frame: numbe
   sky.addColorStop(0.5, "#0d3a0d");
   sky.addColorStop(1, "#061406");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Distant background trees (large, dark)
   ctx.save();
-  for (let i = 0; i < 14; i++) {
-    const tx = (i * 71) % CANVAS_W;
+  for (let i = 0; i < Math.ceil(14 * ARENA_W / CANVAS_W); i++) {
+    const tx = (i * 71) % ARENA_W;
     const th = 140 + (i % 4) * 30;
     const tw = 38 + (i % 3) * 12;
     const sway = Math.sin(frame * 0.025 + i * 0.8) * 2;
@@ -51,7 +51,7 @@ export function drawForestBackground(ctx: CanvasRenderingContext2D, frame: numbe
   }
 
   // Mid-ground trees (slightly brighter)
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < Math.ceil(8 * ARENA_W / CANVAS_W); i++) {
     const tx = 30 + (i * 130);
     const th = 100 + (i % 3) * 20;
     const sway = Math.sin(frame * 0.03 + i * 1.1) * 3;
@@ -65,8 +65,8 @@ export function drawForestBackground(ctx: CanvasRenderingContext2D, frame: numbe
 
   // Floating fireflies/motes
   ctx.globalAlpha = 0.5;
-  for (let i = 0; i < 20; i++) {
-    const fx = ((i * 173 + frame * 0.6) % CANVAS_W);
+  for (let i = 0; i < Math.ceil(20 * ARENA_W / CANVAS_W); i++) {
+    const fx = ((i * 173 + frame * 0.6) % ARENA_W);
     const fy = 80 + ((i * 97 + frame * 0.4) % (FLOOR_Y - 120));
     const glow = 0.4 + Math.sin(frame * 0.08 + i) * 0.4;
     ctx.globalAlpha = glow * 0.6;
@@ -86,12 +86,12 @@ export function drawForestBackground(ctx: CanvasRenderingContext2D, frame: numbe
   gGrad.addColorStop(0.3, "#0d2606");
   gGrad.addColorStop(1, "#050e02");
   ctx.fillStyle = gGrad;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
   // Grass blades
   ctx.strokeStyle = "#2d6a12";
   ctx.lineWidth = 1.5;
-  for (let i = 0; i < 40; i++) {
-    const gx = (i * 24) % CANVAS_W;
+  for (let i = 0; i < Math.ceil(40 * ARENA_W / CANVAS_W); i++) {
+    const gx = (i * 24) % ARENA_W;
     const gh = 8 + (i % 4) * 4;
     const gsway = Math.sin(frame * 0.04 + i) * 3;
     ctx.beginPath();
@@ -101,7 +101,7 @@ export function drawForestBackground(ctx: CanvasRenderingContext2D, frame: numbe
   }
   // Floor line
   ctx.fillStyle = "#4ade80";
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, 3);
   ctx.restore();
 }
 
@@ -109,7 +109,7 @@ export function drawDesertBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
 
   // ── Sky ──────────────────────────────────────────────────────────
   const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
@@ -118,14 +118,14 @@ export function drawDesertBackground(
   sky.addColorStop(0.58, "#f59e0b");
   sky.addColorStop(1, "#92400e");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Hazy sun glow ────────────────────────────────────────────────
   const sunGlow = ctx.createRadialGradient(
-    CANVAS_W - 170,
+    ARENA_W - 170,
     95,
     20,
-    CANVAS_W - 170,
+    ARENA_W - 170,
     95,
     120
   );
@@ -134,7 +134,7 @@ export function drawDesertBackground(
   sunGlow.addColorStop(1, "rgba(255,220,120,0)");
   ctx.fillStyle = sunGlow;
   ctx.beginPath();
-  ctx.arc(CANVAS_W - 170, 95, 120, 0, Math.PI * 2);
+  ctx.arc(ARENA_W - 170, 95, 120, 0, Math.PI * 2);
   ctx.fill();
 
   // ── Distant sand haze ────────────────────────────────────────────
@@ -143,7 +143,7 @@ export function drawDesertBackground(
   haze.addColorStop(0.45, "rgba(255,235,160,0.08)");
   haze.addColorStop(1, "rgba(255,235,160,0.18)");
   ctx.fillStyle = haze;
-  ctx.fillRect(0, FLOOR_Y - 140, CANVAS_W, 180);
+  ctx.fillRect(0, FLOOR_Y - 140, ARENA_W, 180);
 
   // ── Big temple in the background ─────────────────────────────────
   ctx.save();
@@ -240,8 +240,8 @@ export function drawDesertBackground(
 
   drawSideRuins(110, 80);
   drawSideRuins(160, 60);
-  drawSideRuins(CANVAS_W - 182, 70);
-  drawSideRuins(CANVAS_W - 132, 88);
+  drawSideRuins(ARENA_W - 182, 70);
+  drawSideRuins(ARENA_W - 132, 88);
 
   // ── Sand dunes ───────────────────────────────────────────────────
   const duneBack = ctx.createLinearGradient(0, FLOOR_Y - 40, 0, FLOOR_Y + 50);
@@ -254,7 +254,7 @@ export function drawDesertBackground(
   ctx.quadraticCurveTo(150, FLOOR_Y - 15, 290, FLOOR_Y + 20);
   ctx.quadraticCurveTo(430, FLOOR_Y + 45, 600, FLOOR_Y + 15);
   ctx.quadraticCurveTo(760, FLOOR_Y - 10, 960, FLOOR_Y + 25);
-  ctx.lineTo(CANVAS_W, CANVAS_H);
+  ctx.lineTo(ARENA_W, CANVAS_H);
   ctx.lineTo(0, CANVAS_H);
   ctx.closePath();
   ctx.fill();
@@ -270,7 +270,7 @@ export function drawDesertBackground(
   ctx.quadraticCurveTo(120, FLOOR_Y + 5, 250, FLOOR_Y + 42);
   ctx.quadraticCurveTo(420, FLOOR_Y + 72, 590, FLOOR_Y + 28);
   ctx.quadraticCurveTo(760, FLOOR_Y - 2, 960, FLOOR_Y + 58);
-  ctx.lineTo(CANVAS_W, CANVAS_H);
+  ctx.lineTo(ARENA_W, CANVAS_H);
   ctx.lineTo(0, CANVAS_H);
   ctx.closePath();
   ctx.fill();
@@ -281,7 +281,7 @@ export function drawDesertBackground(
   sand.addColorStop(0.35, "#f59e0b");
   sand.addColorStop(1, "#92400e");
   ctx.fillStyle = sand;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // ripples in the sand
   ctx.save();
@@ -290,7 +290,7 @@ export function drawDesertBackground(
   for (let i = 0; i < 10; i++) {
     const y = FLOOR_Y + 18 + i * 13;
     ctx.beginPath();
-    for (let x = 0; x <= CANVAS_W; x += 24) {
+    for (let x = 0; x <= ARENA_W; x += 24) {
       const waveY = y + Math.sin(x * 0.025 + i * 0.8) * 3;
       if (x === 0) ctx.moveTo(x, waveY);
       else ctx.lineTo(x, waveY);
@@ -302,7 +302,7 @@ export function drawDesertBackground(
   // ── Blowing sand particles ───────────────────────────────────────
   ctx.save();
   for (let i = 0; i < 48; i++) {
-    const x = (i * 67 + frame * 1.1) % CANVAS_W;
+    const x = (i * 67 + frame * 1.1) % ARENA_W;
     const y = FLOOR_Y - 20 + (i * 17) % 95;
 
     ctx.globalAlpha = 0.08 + (i % 4) * 0.04;
@@ -332,7 +332,7 @@ export function drawSwampBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
   const waterTop = FLOOR_Y + 6;
 
   // ── Murky swamp sky ──────────────────────────────────────────────
@@ -342,7 +342,7 @@ export function drawSwampBackground(
   sky.addColorStop(0.7, "#2b3c22");
   sky.addColorStop(1, "#1a2417");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Swamp mist ───────────────────────────────────────────────────
   const mist = ctx.createRadialGradient(
@@ -357,7 +357,7 @@ export function drawSwampBackground(
   mist.addColorStop(0.45, "rgba(134,239,172,0.05)");
   mist.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = mist;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Distant twisted swamp trees ──────────────────────────────────
   const drawTree = (x: number, baseY: number, h: number, lean: number) => {
@@ -400,9 +400,9 @@ export function drawSwampBackground(
   drawTree(90, FLOOR_Y + 8, 170, -22);
   drawTree(190, FLOOR_Y + 18, 130, 16);
   drawTree(315, FLOOR_Y + 10, 150, -12);
-  drawTree(CANVAS_W - 110, FLOOR_Y + 8, 180, 20);
-  drawTree(CANVAS_W - 220, FLOOR_Y + 16, 135, -16);
-  drawTree(CANVAS_W - 330, FLOOR_Y + 14, 145, 12);
+  drawTree(ARENA_W - 110, FLOOR_Y + 8, 180, 20);
+  drawTree(ARENA_W - 220, FLOOR_Y + 16, 135, -16);
+  drawTree(ARENA_W - 330, FLOOR_Y + 14, 145, 12);
 
   // ── Background reeds / grasses ───────────────────────────────────
   ctx.save();
@@ -427,7 +427,7 @@ export function drawSwampBackground(
   water.addColorStop(0.55, "#243d1a");
   water.addColorStop(1, "#1a2b12");
   ctx.fillStyle = water;
-  ctx.fillRect(0, waterTop, CANVAS_W, CANVAS_H - waterTop);
+  ctx.fillRect(0, waterTop, ARENA_W, CANVAS_H - waterTop);
 
   // Flowing gross water streaks
   ctx.save();
@@ -565,7 +565,7 @@ export function drawSwampBackground(
   // ── Floating swamp motes / bugs ──────────────────────────────────
   ctx.save();
   for (let i = 0; i < 36; i++) {
-    const x = (i * 87 + frame * 0.3) % CANVAS_W;
+    const x = (i * 87 + frame * 0.3) % ARENA_W;
     const y = ((i * 61 + frame * 0.18) % (FLOOR_Y + 60));
     const r = 1 + (i % 2);
 
@@ -582,7 +582,7 @@ export function drawWitchTowerTopBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
   const pulse = 0.88 + Math.sin(frame * 0.06) * 0.12;
 
   // ── Night sky ───────────────────────────────────────────────────
@@ -592,14 +592,14 @@ export function drawWitchTowerTopBackground(
   sky.addColorStop(0.7, "#1a1028");
   sky.addColorStop(1, "#06070d");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Sickly moon glow ────────────────────────────────────────────
   const moonGlow = ctx.createRadialGradient(
-    CANVAS_W - 170,
+    ARENA_W - 170,
     90,
     16,
-    CANVAS_W - 170,
+    ARENA_W - 170,
     90,
     90
   );
@@ -608,18 +608,18 @@ export function drawWitchTowerTopBackground(
   moonGlow.addColorStop(1, "rgba(180,255,120,0)");
   ctx.fillStyle = moonGlow;
   ctx.beginPath();
-  ctx.arc(CANVAS_W - 170, 90, 90, 0, Math.PI * 2);
+  ctx.arc(ARENA_W - 170, 90, 90, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = "#d9f99d";
   ctx.beginPath();
-  ctx.arc(CANVAS_W - 170, 90, 26, 0, Math.PI * 2);
+  ctx.arc(ARENA_W - 170, 90, 26, 0, Math.PI * 2);
   ctx.fill();
 
   // ── Distant clouds ──────────────────────────────────────────────
   ctx.save();
   for (let i = 0; i < 8; i++) {
-    const x = ((i * 150 + frame * 0.25) % (CANVAS_W + 220)) - 110;
+    const x = ((i * 150 + frame * 0.25) % (ARENA_W + 220)) - 110;
     const y = 70 + (i % 4) * 40;
 
     ctx.globalAlpha = 0.10 + (i % 3) * 0.04;
@@ -633,16 +633,16 @@ export function drawWitchTowerTopBackground(
 
   // ── Tower rim / battlements ─────────────────────────────────────
   ctx.fillStyle = "#1f2430";
-  ctx.fillRect(0, FLOOR_Y - 58, CANVAS_W, 58);
+  ctx.fillRect(0, FLOOR_Y - 58, ARENA_W, 58);
 
   ctx.fillStyle = "#374151";
-  for (let x = 0; x < CANVAS_W; x += 54) {
+  for (let x = 0; x < ARENA_W; x += 54) {
     ctx.fillRect(x + 6, FLOOR_Y - 88, 28, 30);
   }
 
   // Shadow beneath battlements
   ctx.fillStyle = "rgba(0,0,0,0.18)";
-  ctx.fillRect(0, FLOOR_Y - 58, CANVAS_W, 10);
+  ctx.fillRect(0, FLOOR_Y - 58, ARENA_W, 10);
 
   // ── Tower stone wall face (below floor) ────────────────────────
   const wall = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
@@ -650,7 +650,7 @@ export function drawWitchTowerTopBackground(
   wall.addColorStop(0.45, "#2b313d");
   wall.addColorStop(1, "#161b24");
   ctx.fillStyle = wall;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // ── Stone floor ─────────────────────────────────────────────────
   const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
@@ -658,7 +658,7 @@ export function drawWitchTowerTopBackground(
   floor.addColorStop(0.45, "#374151");
   floor.addColorStop(1, "#1f2937");
   ctx.fillStyle = floor;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // Floor cracks
   ctx.strokeStyle = "rgba(15,23,42,0.5)";
@@ -681,11 +681,11 @@ export function drawWitchTowerTopBackground(
   for (let y = FLOOR_Y + 15; y < CANVAS_H; y += 18) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_W, y);
+    ctx.lineTo(ARENA_W, y);
     ctx.stroke();
   }
 
-  for (let x = 0; x <= CANVAS_W; x += 76) {
+  for (let x = 0; x <= ARENA_W; x += 76) {
     ctx.beginPath();
     ctx.moveTo(x, FLOOR_Y);
     ctx.lineTo(x - 26, CANVAS_H);
@@ -840,7 +840,7 @@ export function drawWitchTowerTopBackground(
   ctx.save();
   for (let i = 0; i < 22; i++) {
     const y = 70 + i * 13;
-    const startX = ((frame * 2.2 + i * 47) % (CANVAS_W + 180)) - 120;
+    const startX = ((frame * 2.2 + i * 47) % (ARENA_W + 180)) - 120;
 
     ctx.globalAlpha = 0.08 + (i % 3) * 0.03;
     ctx.strokeStyle = i % 2 === 0 ? "#84cc16" : "#4ade80";
@@ -863,7 +863,7 @@ export function drawWitchTowerTopBackground(
   // ── Floating poison motes ───────────────────────────────────────
   ctx.save();
   for (let i = 0; i < 28; i++) {
-    const x = (i * 73 + frame * 0.45) % CANVAS_W;
+    const x = (i * 73 + frame * 0.45) % ARENA_W;
     const y = 40 + (i * 37 + frame * 0.12) % (FLOOR_Y - 10);
 
     ctx.globalAlpha = 0.12 + (i % 3) * 0.04;
@@ -882,7 +882,7 @@ export function drawOceanBackground(ctx: CanvasRenderingContext2D, frame: number
   ocean.addColorStop(0.4, "#012a42");
   ocean.addColorStop(1, "#001018");
   ctx.fillStyle = ocean;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Light shafts from surface
   ctx.save();
@@ -903,7 +903,7 @@ export function drawOceanBackground(ctx: CanvasRenderingContext2D, frame: number
 
   // Floating particles / bubbles
   for (let i = 0; i < 30; i++) {
-    const bx = (i * 137) % CANVAS_W;
+    const bx = (i * 137) % ARENA_W;
     const by = ((i * 93 + frame * 0.5) % CANVAS_H);
     const br = 1 + (i % 4) * 0.8;
     ctx.globalAlpha = 0.2 + (i % 3) * 0.1;
@@ -935,15 +935,15 @@ export function drawOceanBackground(ctx: CanvasRenderingContext2D, frame: number
   floor.addColorStop(0, "#083344");
   floor.addColorStop(1, "#021218");
   ctx.fillStyle = floor;
-  ctx.fillRect(0, CANVAS_H - 60, CANVAS_W, 60);
+  ctx.fillRect(0, CANVAS_H - 60, ARENA_W, 60);
   // Sandy ridge
   ctx.fillStyle = "#0e7490";
   ctx.beginPath();
-  for (let x = 0; x <= CANVAS_W; x += 20) {
+  for (let x = 0; x <= ARENA_W; x += 20) {
     const ry = CANVAS_H - 55 + Math.sin(x * 0.05) * 5;
     x === 0 ? ctx.moveTo(x, ry) : ctx.lineTo(x, ry);
   }
-  ctx.lineTo(CANVAS_W, CANVAS_H);
+  ctx.lineTo(ARENA_W, CANVAS_H);
   ctx.lineTo(0, CANVAS_H);
   ctx.closePath();
   ctx.fill();
@@ -957,14 +957,14 @@ export function drawHiveBackground(ctx: CanvasRenderingContext2D, frame: number,
   hiveGrad.addColorStop(0.45, "#4a2506");
   hiveGrad.addColorStop(1, "#1a0c02");
   ctx.fillStyle = hiveGrad;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Soft golden ambient glow
   const glow = ctx.createRadialGradient(
-    CANVAS_W / 2,
+    ARENA_W / 2,
     CANVAS_H * 0.35,
     40,
-    CANVAS_W / 2,
+    ARENA_W / 2,
     CANVAS_H * 0.35,
     420
   );
@@ -972,7 +972,7 @@ export function drawHiveBackground(ctx: CanvasRenderingContext2D, frame: number,
   glow.addColorStop(0.45, "rgba(245, 158, 11, 0.14)");
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Honeycomb wall pattern
   const hexR = 24;
@@ -1165,7 +1165,7 @@ export function drawHiveBackground(ctx: CanvasRenderingContext2D, frame: number,
   floorGrad.addColorStop(0.55, "#3b1f06");
   floorGrad.addColorStop(1, "#1c0f03");
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // Honey sheen on the floor
   ctx.fillStyle = "rgba(251, 191, 36, 0.18)";
@@ -1179,7 +1179,7 @@ export function drawHiveBackground(ctx: CanvasRenderingContext2D, frame: number,
   // Top edge floor highlight
   ctx.fillStyle = "#fbbf24";
   ctx.globalAlpha = 0.45;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, 3);
   ctx.globalAlpha = 1;
 }
 
@@ -1187,7 +1187,7 @@ export function drawCorruptedServerBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
   const pulse = 0.85 + Math.sin(frame * 0.08) * 0.15;
 
   // ── Dark server room base ───────────────────────────────────────
@@ -1197,7 +1197,7 @@ export function drawCorruptedServerBackground(
   bg.addColorStop(0.7, "#0b0f18");
   bg.addColorStop(1, "#03060a");
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Corrupted ambient glow ──────────────────────────────────────
   const glow = ctx.createRadialGradient(
@@ -1212,15 +1212,15 @@ export function drawCorruptedServerBackground(
   glow.addColorStop(0.35, "rgba(255,0,80,0.08)");
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Back wall panels ────────────────────────────────────────────
   ctx.fillStyle = "#0d1722";
-  ctx.fillRect(0, 0, CANVAS_W, FLOOR_Y);
+  ctx.fillRect(0, 0, ARENA_W, FLOOR_Y);
 
   ctx.strokeStyle = "rgba(80,120,160,0.12)";
   ctx.lineWidth = 1;
-  for (let x = 0; x <= CANVAS_W; x += 48) {
+  for (let x = 0; x <= ARENA_W; x += 48) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, FLOOR_Y);
@@ -1230,7 +1230,7 @@ export function drawCorruptedServerBackground(
   for (let y = 0; y <= FLOOR_Y; y += 38) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_W, y);
+    ctx.lineTo(ARENA_W, y);
     ctx.stroke();
   }
 
@@ -1276,8 +1276,8 @@ export function drawCorruptedServerBackground(
 
   drawRack(40, 70, 85, 175, 0);
   drawRack(135, 92, 72, 145, 1);
-  drawRack(CANVAS_W - 125, 70, 85, 175, 0);
-  drawRack(CANVAS_W - 207, 92, 72, 145, 1);
+  drawRack(ARENA_W - 125, 70, 85, 175, 0);
+  drawRack(ARENA_W - 207, 92, 72, 145, 1);
 
   // ── Large central server / corrupted core wall ─────────────────
   const coreGrad = ctx.createLinearGradient(cx - 90, 70, cx + 90, 220);
@@ -1427,9 +1427,9 @@ export function drawCorruptedServerBackground(
   drawWatcher(215, FLOOR_Y + 6, 0.85, "#22d3ee", 0.04);
   drawWatcher(305, FLOOR_Y + 12, 0.72, "#a855f7", -0.03);
 
-  drawWatcher(CANVAS_W - 120, FLOOR_Y - 2, 1.1, "#ef4444", 0.08);
-  drawWatcher(CANVAS_W - 215, FLOOR_Y + 6, 0.85, "#22d3ee", -0.04);
-  drawWatcher(CANVAS_W - 305, FLOOR_Y + 12, 0.72, "#a855f7", 0.03);
+  drawWatcher(ARENA_W - 120, FLOOR_Y - 2, 1.1, "#ef4444", 0.08);
+  drawWatcher(ARENA_W - 215, FLOOR_Y + 6, 0.85, "#22d3ee", -0.04);
+  drawWatcher(ARENA_W - 305, FLOOR_Y + 12, 0.72, "#a855f7", 0.03);
 
   // ── Floor ───────────────────────────────────────────────────────
   const floor = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
@@ -1437,7 +1437,7 @@ export function drawCorruptedServerBackground(
   floor.addColorStop(0.4, "#0b1220");
   floor.addColorStop(1, "#05070d");
   ctx.fillStyle = floor;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // central aisle
   ctx.fillStyle = "#0a1220";
@@ -1465,7 +1465,7 @@ export function drawCorruptedServerBackground(
   ctx.lineWidth = 1.5;
   for (let i = 0; i < 7; i++) {
     const lx = 80 + i * 45;
-    const rx = CANVAS_W - 80 - i * 45;
+    const rx = ARENA_W - 80 - i * 45;
 
     ctx.beginPath();
     ctx.moveTo(lx, FLOOR_Y + 5);
@@ -1480,7 +1480,7 @@ export function drawCorruptedServerBackground(
 
   // ── Glitch strips in the air ────────────────────────────────────
   for (let i = 0; i < 16; i++) {
-    const gx = (i * 61 + frame * 2.2) % CANVAS_W;
+    const gx = (i * 61 + frame * 2.2) % ARENA_W;
     const gy = 30 + (i * 23) % (FLOOR_Y - 40);
     const gw = 22 + (i % 4) * 10;
 
@@ -1493,7 +1493,7 @@ export function drawCorruptedServerBackground(
   // ── Floating digital particles ──────────────────────────────────
   ctx.save();
   for (let i = 0; i < 42; i++) {
-    const x = (i * 83 + frame * 0.35) % CANVAS_W;
+    const x = (i * 83 + frame * 0.35) % ARENA_W;
     const y = (i * 57 + frame * 0.17) % FLOOR_Y;
 
     ctx.globalAlpha = 0.08 + (i % 4) * 0.05;
@@ -1514,14 +1514,14 @@ export function drawVolcanoBackground(
   bg.addColorStop(1, "#3b0a02");
 
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Lava glow from below
   const lavaGlow = ctx.createRadialGradient(
-    CANVAS_W / 2,
+    ARENA_W / 2,
     FLOOR_Y + 80,
     20,
-    CANVAS_W / 2,
+    ARENA_W / 2,
     FLOOR_Y + 80,
     500
   );
@@ -1531,7 +1531,7 @@ export function drawVolcanoBackground(
   lavaGlow.addColorStop(1, "rgba(80, 0, 0, 0)");
 
   ctx.fillStyle = lavaGlow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Jagged cave ceiling ──────────────────────────────
   ctx.fillStyle = "#090706";
@@ -1539,7 +1539,7 @@ export function drawVolcanoBackground(
   ctx.beginPath();
   ctx.moveTo(0, 0);
 
-  for (let x = 0; x <= CANVAS_W; x += 70) {
+  for (let x = 0; x <= ARENA_W; x += 70) {
     const depth =
       35 +
       (x % 210) * 0.15 +
@@ -1548,7 +1548,7 @@ export function drawVolcanoBackground(
     ctx.lineTo(x, depth);
   }
 
-  ctx.lineTo(CANVAS_W, 0);
+  ctx.lineTo(ARENA_W, 0);
   ctx.closePath();
   ctx.fill();
 
@@ -1677,7 +1677,7 @@ export function drawVolcanoBackground(
   for (let i = 0; i < 45; i++) {
     const x =
       (i * 83 + Math.sin(frame * 0.025 + i) * 25) %
-      CANVAS_W;
+      ARENA_W;
 
     const y =
       FLOOR_Y -
@@ -1719,7 +1719,7 @@ export function drawVolcanoBackground(
   ctx.fillRect(
     0,
     FLOOR_Y,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H - FLOOR_Y
   );
 
@@ -1732,7 +1732,7 @@ export function drawVolcanoBackground(
   for (let row = 0; row < 3; row++) {
     ctx.beginPath();
 
-    for (let x = 0; x <= CANVAS_W; x += 15) {
+    for (let x = 0; x <= ARENA_W; x += 15) {
       const y =
         FLOOR_Y +
         10 +
@@ -1761,7 +1761,7 @@ export function drawSkyPalaceGateBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
   const pulse = 0.9 + Math.sin(frame * 0.05) * 0.1;
 
   // ── Bright stormy sky ───────────────────────────────────────────
@@ -1772,14 +1772,14 @@ export function drawSkyPalaceGateBackground(
   sky.addColorStop(1, "#7ba3c7");
 
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Distant clouds ──────────────────────────────────────────────
   ctx.save();
 
   for (let i = 0; i < 10; i++) {
     const x =
-      ((i * 120 + frame * 0.18) % (CANVAS_W + 180)) - 90;
+      ((i * 120 + frame * 0.18) % (ARENA_W + 180)) - 90;
 
     const y =
       70 + (i % 4) * 50;
@@ -1815,8 +1815,8 @@ export function drawSkyPalaceGateBackground(
   ctx.lineTo(640, FLOOR_Y - 100);
   ctx.lineTo(760, FLOOR_Y - 190);
   ctx.lineTo(870, FLOOR_Y - 95);
-  ctx.lineTo(CANVAS_W, FLOOR_Y - 150);
-  ctx.lineTo(CANVAS_W, FLOOR_Y + 20);
+  ctx.lineTo(ARENA_W, FLOOR_Y - 150);
+  ctx.lineTo(ARENA_W, FLOOR_Y + 20);
   ctx.lineTo(0, FLOOR_Y + 20);
   ctx.closePath();
   ctx.fill();
@@ -2164,7 +2164,7 @@ export function drawSkyPalaceGateBackground(
   ctx.fillRect(
     0,
     FLOOR_Y,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H - FLOOR_Y
   );
 
@@ -2174,7 +2174,7 @@ export function drawSkyPalaceGateBackground(
 
   ctx.lineWidth = 1;
 
-  for (let x = 0; x < CANVAS_W; x += 80) {
+  for (let x = 0; x < ARENA_W; x += 80) {
     ctx.beginPath();
     ctx.moveTo(x, FLOOR_Y);
     ctx.lineTo(x - 30, CANVAS_H);
@@ -2184,7 +2184,7 @@ export function drawSkyPalaceGateBackground(
   for (let y = FLOOR_Y + 15; y < CANVAS_H; y += 20) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_W, y);
+    ctx.lineTo(ARENA_W, y);
     ctx.stroke();
   }
 
@@ -2199,7 +2199,7 @@ export function drawSkyPalaceGateBackground(
   for (let i = 0; i < 18; i++) {
     const x =
       (i * 73 + frame * 2.2) %
-      CANVAS_W;
+      ARENA_W;
 
     const y =
       40 +
@@ -2232,7 +2232,7 @@ export function drawSkyPalaceInteriorBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
   const pulse = 0.9 + Math.sin(frame * 0.045) * 0.1;
 
   // ── Dark blue palace interior ───────────────────────────────────
@@ -2242,15 +2242,15 @@ export function drawSkyPalaceInteriorBackground(
   bg.addColorStop(1, "#0d1728");
 
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── High vaulted ceiling ────────────────────────────────────────
   ctx.fillStyle = "#101c35";
 
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(CANVAS_W, 0);
-  ctx.lineTo(CANVAS_W, 105);
+  ctx.lineTo(ARENA_W, 0);
+  ctx.lineTo(ARENA_W, 105);
 
   ctx.quadraticCurveTo(
     cx,
@@ -2286,7 +2286,7 @@ export function drawSkyPalaceInteriorBackground(
 
   ctx.beginPath();
   ctx.moveTo(40, 104);
-  ctx.quadraticCurveTo(cx, 20, CANVAS_W - 40, 104);
+  ctx.quadraticCurveTo(cx, 20, ARENA_W - 40, 104);
   ctx.stroke();
 
   // ── Giant palace windows ────────────────────────────────────────
@@ -2379,8 +2379,8 @@ export function drawSkyPalaceInteriorBackground(
 
   drawWindow(145);
   drawWindow(310);
-  drawWindow(CANVAS_W - 310);
-  drawWindow(CANVAS_W - 145);
+  drawWindow(ARENA_W - 310);
+  drawWindow(ARENA_W - 145);
 
   // ── Massive palace pillars ──────────────────────────────────────
   const drawPillar = (x: number) => {
@@ -2434,8 +2434,8 @@ export function drawSkyPalaceInteriorBackground(
 
   drawPillar(55);
   drawPillar(235);
-  drawPillar(CANVAS_W - 235);
-  drawPillar(CANVAS_W - 55);
+  drawPillar(ARENA_W - 235);
+  drawPillar(ARENA_W - 55);
 
   // ── Hanging royal banners ───────────────────────────────────────
   const drawBanner = (
@@ -2478,7 +2478,7 @@ export function drawSkyPalaceInteriorBackground(
   };
 
   drawBanner(115, "#1e40af");
-  drawBanner(CANVAS_W - 115, "#1e40af");
+  drawBanner(ARENA_W - 115, "#1e40af");
 
   // ── Central raised throne / royal platform ──────────────────────
   ctx.fillStyle = "#7d8ca0";
@@ -2668,7 +2668,7 @@ export function drawSkyPalaceInteriorBackground(
   ctx.fillRect(
     0,
     FLOOR_Y,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H - FLOOR_Y
   );
 
@@ -2708,13 +2708,13 @@ export function drawSkyPalaceInteriorBackground(
   ) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_W, y);
+    ctx.lineTo(ARENA_W, y);
     ctx.stroke();
   }
 
   for (
     let x = 0;
-    x <= CANVAS_W;
+    x <= ARENA_W;
     x += 80
   ) {
     ctx.beginPath();
@@ -2729,7 +2729,7 @@ export function drawSkyPalaceInteriorBackground(
   for (let i = 0; i < 30; i++) {
     const x =
       (i * 93 + frame * 0.22) %
-      CANVAS_W;
+      ARENA_W;
 
     const y =
       45 +
@@ -2763,7 +2763,7 @@ export function drawSkyPalaceTopBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
   const pulse = 0.9 + Math.sin(frame * 0.04) * 0.1;
 
   // ── High sky background ─────────────────────────────────────────
@@ -2773,14 +2773,14 @@ export function drawSkyPalaceTopBackground(
   sky.addColorStop(0.6, "#cde9ff");
   sky.addColorStop(1, "#8eb8de");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Sun glow / divine glow ──────────────────────────────────────
   const sunGlow = ctx.createRadialGradient(
-    CANVAS_W - 160,
+    ARENA_W - 160,
     90,
     20,
-    CANVAS_W - 160,
+    ARENA_W - 160,
     90,
     140
   );
@@ -2789,13 +2789,13 @@ export function drawSkyPalaceTopBackground(
   sunGlow.addColorStop(1, "rgba(255,245,180,0)");
   ctx.fillStyle = sunGlow;
   ctx.beginPath();
-  ctx.arc(CANVAS_W - 160, 90, 140, 0, Math.PI * 2);
+  ctx.arc(ARENA_W - 160, 90, 140, 0, Math.PI * 2);
   ctx.fill();
 
   // ── Moving clouds ───────────────────────────────────────────────
   ctx.save();
   for (let i = 0; i < 12; i++) {
-    const x = ((i * 120 + frame * 0.4) % (CANVAS_W + 220)) - 110;
+    const x = ((i * 120 + frame * 0.4) % (ARENA_W + 220)) - 110;
     const y = 55 + (i % 5) * 42;
 
     ctx.globalAlpha = 0.12 + (i % 3) * 0.06;
@@ -2866,8 +2866,8 @@ export function drawSkyPalaceTopBackground(
 
   drawTower(150, 145);
   drawTower(270, 110);
-  drawTower(CANVAS_W - 270, 110);
-  drawTower(CANVAS_W - 150, 145);
+  drawTower(ARENA_W - 270, 110);
+  drawTower(ARENA_W - 150, 145);
 
   // ── Main palace roof platform ───────────────────────────────────
   const roof = ctx.createLinearGradient(0, FLOOR_Y - 10, 0, CANVAS_H);
@@ -2875,15 +2875,15 @@ export function drawSkyPalaceTopBackground(
   roof.addColorStop(0.45, "#a8b4c2");
   roof.addColorStop(1, "#6b7788");
   ctx.fillStyle = roof;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // upper roof slab
   ctx.fillStyle = "#c8d3df";
-  ctx.fillRect(90, FLOOR_Y - 18, CANVAS_W - 180, 24);
+  ctx.fillRect(90, FLOOR_Y - 18, ARENA_W - 180, 24);
 
   ctx.strokeStyle = "#64748b";
   ctx.lineWidth = 2;
-  ctx.strokeRect(90, FLOOR_Y - 18, CANVAS_W - 180, 24);
+  ctx.strokeRect(90, FLOOR_Y - 18, ARENA_W - 180, 24);
 
   // ── Roof railings / palace edge ─────────────────────────────────
   const drawRailing = (startX: number, endX: number) => {
@@ -2903,7 +2903,7 @@ export function drawSkyPalaceTopBackground(
   };
 
   drawRailing(95, 305);
-  drawRailing(CANVAS_W - 305, CANVAS_W - 95);
+  drawRailing(ARENA_W - 305, ARENA_W - 95);
 
   // ── Central palace crest / throne dais ──────────────────────────
   ctx.fillStyle = "#bcc8d6";
@@ -2962,11 +2962,11 @@ export function drawSkyPalaceTopBackground(
   for (let y = FLOOR_Y + 14; y < CANVAS_H; y += 18) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_W, y);
+    ctx.lineTo(ARENA_W, y);
     ctx.stroke();
   }
 
-  for (let x = 0; x <= CANVAS_W; x += 72) {
+  for (let x = 0; x <= ARENA_W; x += 72) {
     ctx.beginPath();
     ctx.moveTo(x, FLOOR_Y);
     ctx.lineTo(x - 22, CANVAS_H);
@@ -2979,7 +2979,7 @@ export function drawSkyPalaceTopBackground(
   ctx.lineWidth = 2;
 
   for (let i = 0; i < 16; i++) {
-    const x = (i * 79 + frame * 2.2) % CANVAS_W;
+    const x = (i * 79 + frame * 2.2) % ARENA_W;
     const y = 35 + (i * 37) % (FLOOR_Y - 40);
 
     ctx.globalAlpha = 0.14 + (i % 3) * 0.07;
@@ -2995,7 +2995,7 @@ export function drawSkyPalaceTopBackground(
   // ── Small floating sparkles ─────────────────────────────────────
   ctx.save();
   for (let i = 0; i < 24; i++) {
-    const x = (i * 91 + frame * 0.25) % CANVAS_W;
+    const x = (i * 91 + frame * 0.25) % ARENA_W;
     const y = 25 + (i * 53) % (FLOOR_Y - 10);
 
     ctx.globalAlpha = 0.12 + (i % 3) * 0.06;
@@ -3012,7 +3012,7 @@ export function drawMaledictusHallBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const centerX = CANVAS_W / 2;
+  const centerX = ARENA_W / 2;
   const pulse = 0.85 + Math.sin(frame * 0.06) * 0.15;
 
   // ── Base darkness ────────────────────────────────────────────────
@@ -3023,7 +3023,7 @@ export function drawMaledictusHallBackground(
   bg.addColorStop(1, "#040506");
 
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Teal atmospheric glow ───────────────────────────────────────
   const fog = ctx.createRadialGradient(
@@ -3051,11 +3051,11 @@ export function drawMaledictusHallBackground(
   );
 
   ctx.fillStyle = fog;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Back wall ───────────────────────────────────────────────────
   ctx.fillStyle = "#0c0f14";
-  ctx.fillRect(0, 0, CANVAS_W, FLOOR_Y);
+  ctx.fillRect(0, 0, ARENA_W, FLOOR_Y);
 
   // ── Rear throne / altar chamber ─────────────────────────────────
   ctx.fillStyle = "#12161d";
@@ -3135,26 +3135,26 @@ export function drawMaledictusHallBackground(
   ctx.beginPath();
 
   ctx.moveTo(0, 0);
-  ctx.lineTo(CANVAS_W, 0);
-  ctx.lineTo(CANVAS_W, 58);
+  ctx.lineTo(ARENA_W, 0);
+  ctx.lineTo(ARENA_W, 58);
 
   ctx.lineTo(
-    CANVAS_W * 0.78,
+    ARENA_W * 0.78,
     82
   );
 
   ctx.lineTo(
-    CANVAS_W * 0.60,
+    ARENA_W * 0.60,
     49
   );
 
   ctx.lineTo(
-    CANVAS_W * 0.40,
+    ARENA_W * 0.40,
     49
   );
 
   ctx.lineTo(
-    CANVAS_W * 0.22,
+    ARENA_W * 0.22,
     82
   );
 
@@ -3199,9 +3199,9 @@ export function drawMaledictusHallBackground(
     70,
     155,
     245,
-    CANVAS_W - 287,
-    CANVAS_W - 197,
-    CANVAS_W - 112,
+    ARENA_W - 287,
+    ARENA_W - 197,
+    ARENA_W - 112,
   ];
 
   for (const x of pillarXs) {
@@ -3292,7 +3292,7 @@ export function drawMaledictusHallBackground(
   );
 
   ctx.fillRect(
-    CANVAS_W - 270,
+    ARENA_W - 270,
     100,
     245,
     165
@@ -3309,7 +3309,7 @@ export function drawMaledictusHallBackground(
   );
 
   ctx.strokeRect(
-    CANVAS_W - 270,
+    ARENA_W - 270,
     100,
     245,
     165
@@ -3324,12 +3324,12 @@ export function drawMaledictusHallBackground(
   ctx.lineTo(265, 185);
 
   ctx.moveTo(
-    CANVAS_W - 265,
+    ARENA_W - 265,
     185
   );
 
   ctx.lineTo(
-    CANVAS_W - 30,
+    ARENA_W - 30,
     185
   );
 
@@ -3469,7 +3469,7 @@ export function drawMaledictusHallBackground(
   );
 
   drawBrazier(
-    CANVAS_W - 170,
+    ARENA_W - 170,
     FLOOR_Y - 8,
     1.1
   );
@@ -3482,7 +3482,7 @@ export function drawMaledictusHallBackground(
   );
 
   drawBrazier(
-    CANVAS_W - 300,
+    ARENA_W - 300,
     FLOOR_Y - 38,
     0.75
   );
@@ -3510,7 +3510,7 @@ export function drawMaledictusHallBackground(
 
     const x = leftSide
       ? 115 + (layer % 4) * 42
-      : CANVAS_W -
+      : ARENA_W -
         115 -
         (layer % 4) * 42;
 
@@ -3564,7 +3564,7 @@ export function drawMaledictusHallBackground(
   ctx.fillRect(
     0,
     FLOOR_Y,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H - FLOOR_Y
   );
 
@@ -3618,7 +3618,7 @@ export function drawMaledictusHallBackground(
     );
 
     ctx.lineTo(
-      CANVAS_W -
+      ARENA_W -
         100 -
         t * 200,
       y
@@ -3636,7 +3636,7 @@ export function drawMaledictusHallBackground(
       100 + i * 40;
 
     const rx =
-      CANVAS_W -
+      ARENA_W -
       100 -
       i * 40;
 
@@ -3675,7 +3675,7 @@ export function drawMaledictusHallBackground(
   for (let i = 0; i < 36; i++) {
     const x =
       (i * 83 + frame * 0.4) %
-      CANVAS_W;
+      ARENA_W;
 
     const y =
       (i * 59 + frame * 0.2) %
@@ -3726,14 +3726,14 @@ export function drawArenaHazards(
 
       ctx.save();
       ctx.fillStyle = `rgba(120,70,20,${0.18 + pulse * 0.12})`;
-      ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+      ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
       ctx.strokeStyle = `rgba(253,224,71,${0.35 + pulse * 0.25})`;
       ctx.lineWidth = 3;
       for (let i = 0; i < 7; i++) {
         const y = FLOOR_Y + 12 + i * 16;
         ctx.beginPath();
-        for (let x = 0; x <= CANVAS_W; x += 18) {
+        for (let x = 0; x <= ARENA_W; x += 18) {
           const waveY = y + Math.sin(x * 0.035 + frame * 0.075 + i) * 3;
           if (x === 0) ctx.moveTo(x, waveY);
           else ctx.lineTo(x, waveY);
@@ -3746,7 +3746,7 @@ export function drawArenaHazards(
       ctx.fillStyle = "#fde68a";
       ctx.shadowColor = "#78350f";
       ctx.shadowBlur = 9;
-      ctx.fillText("QUICKSAND RISING...", CANVAS_W / 2, FLOOR_Y - 18);
+      ctx.fillText("QUICKSAND RISING...", ARENA_W / 2, FLOOR_Y - 18);
       ctx.restore();
     }
 
@@ -3758,7 +3758,7 @@ export function drawArenaHazards(
       sand.addColorStop(0.45, "#805315");
       sand.addColorStop(1, "#51320c");
       ctx.fillStyle = sand;
-      ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+      ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
       // Strong animated surface currents.
       ctx.strokeStyle = "rgba(255,226,139,0.48)";
@@ -3766,7 +3766,7 @@ export function drawArenaHazards(
       for (let i = 0; i < 10; i++) {
         const y = FLOOR_Y + 10 + i * 14;
         ctx.beginPath();
-        for (let x = 0; x <= CANVAS_W; x += 14) {
+        for (let x = 0; x <= ARENA_W; x += 14) {
           const waveY = y + Math.sin(x * 0.04 + frame * 0.09 + i * 0.8) * 4;
           if (x === 0) ctx.moveTo(x, waveY);
           else ctx.lineTo(x, waveY);
@@ -3776,7 +3776,7 @@ export function drawArenaHazards(
 
       // Rotating sink rings across the floor.
       for (let i = 0; i < 7; i++) {
-        const x = 80 + i * ((CANVAS_W - 160) / 6);
+        const x = 80 + i * ((ARENA_W - 160) / 6);
         const y = FLOOR_Y + 25 + (i % 2) * 26;
         const ringPulse = 10 + Math.abs(Math.sin(frame * 0.08 + i)) * 14;
 
@@ -3789,7 +3789,7 @@ export function drawArenaHazards(
 
       // Bubbles make it obvious that this is liquid-like sand.
       for (let i = 0; i < 22; i++) {
-        const x = (i * 83 + frame * 0.65) % CANVAS_W;
+        const x = (i * 83 + frame * 0.65) % ARENA_W;
         const y = FLOOR_Y + 10 + (i * 19) % Math.max(24, CANVAS_H - FLOOR_Y - 18);
         const r = 2 + Math.abs(Math.sin(frame * 0.11 + i)) * 3;
 
@@ -3804,7 +3804,7 @@ export function drawArenaHazards(
       ctx.fillStyle = "#fff1b5";
       ctx.shadowColor = "#5b3710";
       ctx.shadowBlur = 10;
-      ctx.fillText("QUICKSAND!", CANVAS_W / 2, FLOOR_Y - 18);
+      ctx.fillText("QUICKSAND!", ARENA_W / 2, FLOOR_Y - 18);
       ctx.restore();
     }
   }
@@ -3848,7 +3848,7 @@ export function drawArenaHazards(
       ctx.fillStyle = "#fecaca";
       ctx.shadowColor = "#7f1d1d";
       ctx.shadowBlur = 9;
-      ctx.fillText("LAVA BURST INCOMING!", CANVAS_W / 2, FLOOR_Y - 18);
+      ctx.fillText("LAVA BURST INCOMING!", ARENA_W / 2, FLOOR_Y - 18);
       ctx.restore();
     }
 
@@ -3916,7 +3916,7 @@ export function drawArenaHazards(
     poison.addColorStop(0.45, `rgba(73,190,48,${pulse})`);
     poison.addColorStop(1, "rgba(28,100,20,0.20)");
     ctx.fillStyle = poison;
-    ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+    ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
     // Moving toxic current lines.
     ctx.strokeStyle = "rgba(201,255,147,0.38)";
@@ -3924,7 +3924,7 @@ export function drawArenaHazards(
     for (let i = 0; i < 9; i++) {
       const y = FLOOR_Y + 8 + i * 15;
       ctx.beginPath();
-      for (let x = -30; x <= CANVAS_W + 30; x += 18) {
+      for (let x = -30; x <= ARENA_W + 30; x += 18) {
         const waveY = y + Math.sin(x * 0.04 + frame * 0.055 + i) * 3;
         if (x === -30) ctx.moveTo(x, waveY);
         else ctx.lineTo(x, waveY);
@@ -3934,7 +3934,7 @@ export function drawArenaHazards(
 
     // Large bright bubbles plus smaller fizz.
     for (let i = 0; i < 24; i++) {
-      const x = (i * 71 + frame * 0.38) % CANVAS_W;
+      const x = (i * 71 + frame * 0.38) % ARENA_W;
       const y = FLOOR_Y + 8 + (i * 17) % Math.max(20, CANVAS_H - FLOOR_Y - 15);
       const r = 2 + Math.abs(Math.sin(frame * 0.075 + i)) * 4;
 
@@ -3946,7 +3946,7 @@ export function drawArenaHazards(
     }
 
     for (let i = 0; i < 14; i++) {
-      const x = (i * 109 + frame * 0.7) % CANVAS_W;
+      const x = (i * 109 + frame * 0.7) % ARENA_W;
       const y = FLOOR_Y + 5 + ((i * 29 + frame * 0.22) % Math.max(18, CANVAS_H - FLOOR_Y - 10));
       ctx.fillStyle = "rgba(190,255,120,0.34)";
       ctx.beginPath();
@@ -3959,7 +3959,7 @@ export function drawArenaHazards(
     ctx.fillStyle = "#d9f99d";
     ctx.shadowColor = "#163d13";
     ctx.shadowBlur = 8;
-    ctx.fillText("POISON WATER", CANVAS_W / 2, FLOOR_Y - 18);
+    ctx.fillText("POISON WATER", ARENA_W / 2, FLOOR_Y - 18);
 
     ctx.restore();
   }
@@ -4240,14 +4240,14 @@ export function drawArenaHazards(
       const pulse = 0.35 + Math.sin(frame * 0.25) * 0.18;
 
       ctx.fillStyle = `rgba(225,242,255,${0.08 + pulse * 0.08})`;
-      ctx.fillRect(caveRight, 0, CANVAS_W - caveRight, FLOOR_Y);
+      ctx.fillRect(caveRight, 0, ARENA_W - caveRight, FLOOR_Y);
 
       ctx.textAlign = "center";
       ctx.font = "bold 19px monospace";
       ctx.fillStyle = "#f0f9ff";
       ctx.shadowColor = "#0c4a6e";
       ctx.shadowBlur = 10;
-      ctx.fillText("BLIZZARD SURGE INCOMING!", CANVAS_W / 2 + 80, 82);
+      ctx.fillText("BLIZZARD SURGE INCOMING!", ARENA_W / 2 + 80, 82);
       ctx.restore();
     }
 
@@ -4256,12 +4256,12 @@ export function drawArenaHazards(
     if (active) {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(caveRight, 0, CANVAS_W - caveRight, CANVAS_H);
+      ctx.rect(caveRight, 0, ARENA_W - caveRight, CANVAS_H);
       ctx.clip();
 
       const whiteout = 0.20 + Math.sin(frame * 0.12) * 0.035;
       ctx.fillStyle = `rgba(225,242,255,${whiteout})`;
-      ctx.fillRect(caveRight, 0, CANVAS_W - caveRight, CANVAS_H);
+      ctx.fillRect(caveRight, 0, ARENA_W - caveRight, CANVAS_H);
 
       // Dense fast snow.
       for (let i = 0; i < 260; i++) {
@@ -4269,7 +4269,7 @@ export function drawArenaHazards(
         const x =
           caveRight +
           (((i * 73 + frame * 15 * speed) %
-            (CANVAS_W - caveRight + 180)) -
+            (ARENA_W - caveRight + 180)) -
             90);
         const y =
           (i * 41 + frame * (4.8 + (i % 3))) %
@@ -4293,7 +4293,7 @@ export function drawArenaHazards(
         const x =
           caveRight +
           ((i * 97 + frame * 20) %
-            (CANVAS_W - caveRight + 160));
+            (ARENA_W - caveRight + 160));
         const y = (i * 53 + frame * 5.5) % FLOOR_Y;
 
         ctx.beginPath();
@@ -4310,7 +4310,7 @@ export function drawArenaHazards(
       ctx.fillStyle = "#ffffff";
       ctx.shadowColor = "#075985";
       ctx.shadowBlur = 12;
-      ctx.fillText("WHITEOUT! GET TO THE CAMPFIRE!", CANVAS_W / 2 + 70, 82);
+      ctx.fillText("WHITEOUT! GET TO THE CAMPFIRE!", ARENA_W / 2 + 70, 82);
       ctx.restore();
     }
 
@@ -5185,12 +5185,12 @@ export function drawHellGateBackground(ctx: CanvasRenderingContext2D, frame: num
   // Dark red sky
   const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
   sky.addColorStop(0, "#0d0000"); sky.addColorStop(0.5, "#1a0000"); sky.addColorStop(1, "#0a0000");
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Background Hell Gate
   ctx.save();
   ctx.globalAlpha = 0.55;
-  const gateX = CANVAS_W / 2 - 100, gateW = 200, gateH = 200;
+  const gateX = ARENA_W / 2 - 100, gateW = 200, gateH = 200;
   ctx.fillStyle = "#1a0000";
   ctx.fillRect(gateX, FLOOR_Y - gateH, gateW, gateH);
   // Gate arch
@@ -5198,17 +5198,17 @@ export function drawHellGateBackground(ctx: CanvasRenderingContext2D, frame: num
   ctx.beginPath();
   ctx.moveTo(gateX, FLOOR_Y);
   ctx.lineTo(gateX, FLOOR_Y - gateH + 50);
-  ctx.arc(CANVAS_W/2, FLOOR_Y - gateH + 50, 100, Math.PI, 0);
+  ctx.arc(ARENA_W/2, FLOOR_Y - gateH + 50, 100, Math.PI, 0);
   ctx.lineTo(gateX + gateW, FLOOR_Y);
   ctx.stroke();
   // Gate dark interior
-  const gateInner = ctx.createRadialGradient(CANVAS_W/2, FLOOR_Y - gateH/2, 0, CANVAS_W/2, FLOOR_Y - gateH/2, 90);
+  const gateInner = ctx.createRadialGradient(ARENA_W/2, FLOOR_Y - gateH/2, 0, ARENA_W/2, FLOOR_Y - gateH/2, 90);
   gateInner.addColorStop(0, "rgba(80,0,0,0.9)"); gateInner.addColorStop(1, "rgba(10,0,0,0.9)");
   ctx.fillStyle = gateInner;
   ctx.beginPath();
   ctx.moveTo(gateX + 6, FLOOR_Y);
   ctx.lineTo(gateX + 6, FLOOR_Y - gateH + 50);
-  ctx.arc(CANVAS_W/2, FLOOR_Y - gateH + 50, 94, Math.PI, 0);
+  ctx.arc(ARENA_W/2, FLOOR_Y - gateH + 50, 94, Math.PI, 0);
   ctx.lineTo(gateX + gateW - 6, FLOOR_Y);
   ctx.closePath(); ctx.fill();
   // Gate torches
@@ -5245,10 +5245,10 @@ export function drawHellGateBackground(ctx: CanvasRenderingContext2D, frame: num
   ctx.save();
   const lavaGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
   lavaGrad.addColorStop(0, "#7f1d1d"); lavaGrad.addColorStop(0.3, "#b91c1c"); lavaGrad.addColorStop(1, "#450a0a");
-  ctx.fillStyle = lavaGrad; ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillStyle = lavaGrad; ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
   // Lava surface glow
   for (let i = 0; i < 8; i++) {
-    const lx = (i * 150 + frame * 0.4) % CANVAS_W;
+    const lx = (i * 150 + frame * 0.4) % ARENA_W;
     const lp = 0.4 + Math.sin(frame * 0.08 + i * 1.3) * 0.3;
     ctx.globalAlpha = lp;
     const lg = ctx.createRadialGradient(lx, FLOOR_Y + 5, 0, lx, FLOOR_Y + 5, 40);
@@ -5257,13 +5257,13 @@ export function drawHellGateBackground(ctx: CanvasRenderingContext2D, frame: num
   }
   ctx.globalAlpha = 1;
   // Floor line
-  ctx.fillStyle = "#ef4444"; ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
+  ctx.fillStyle = "#ef4444"; ctx.fillRect(0, FLOOR_Y, ARENA_W, 3);
   ctx.restore();
 
   // Fire particles
   ctx.save();
   for (let i = 0; i < 25; i++) {
-    const fx = (i * 137 + frame * 0.8) % CANVAS_W;
+    const fx = (i * 137 + frame * 0.8) % ARENA_W;
     const fy = FLOOR_Y - 10 - (((i * 73) + frame * 1.2) % 80);
     const fp = 0.3 + Math.sin(frame * 0.1 + i) * 0.2;
     ctx.globalAlpha = Math.max(0, fp);
@@ -5278,7 +5278,7 @@ export function drawHellThroneBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const centerX = CANVAS_W / 2;
+  const centerX = ARENA_W / 2;
 
   // ── Dark castle chamber ─────────────────────────────────────────────
   const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
@@ -5287,7 +5287,7 @@ export function drawHellThroneBackground(
   bg.addColorStop(1, "#080101");
 
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Red glow behind throne
   const throneGlow = ctx.createRadialGradient(
@@ -5304,7 +5304,7 @@ export function drawHellThroneBackground(
   throneGlow.addColorStop(1, "rgba(0,0,0,0)");
 
   ctx.fillStyle = throneGlow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Castle stone walls ──────────────────────────────────────────────
   ctx.strokeStyle = "rgba(120,40,40,0.25)";
@@ -5313,12 +5313,12 @@ export function drawHellThroneBackground(
   for (let y = 30; y < FLOOR_Y; y += 42) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(CANVAS_W, y);
+    ctx.lineTo(ARENA_W, y);
     ctx.stroke();
 
     const offset = Math.floor(y / 42) % 2 === 0 ? 0 : 50;
 
-    for (let x = offset; x < CANVAS_W; x += 100) {
+    for (let x = offset; x < ARENA_W; x += 100) {
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.lineTo(x, y + 42);
@@ -5327,7 +5327,7 @@ export function drawHellThroneBackground(
   }
 
   // ── Giant castle pillars ────────────────────────────────────────────
-  const pillars = [90, 220, CANVAS_W - 260, CANVAS_W - 130];
+  const pillars = [90, 220, ARENA_W - 260, ARENA_W - 130];
 
   for (const x of pillars) {
     const pillar = ctx.createLinearGradient(x, 0, x + 50, 0);
@@ -5474,7 +5474,7 @@ export function drawHellThroneBackground(
   drawHellTorch(centerX - 175, FLOOR_Y - 120);
   drawHellTorch(centerX + 175, FLOOR_Y - 120);
   drawHellTorch(150, FLOOR_Y - 155);
-  drawHellTorch(CANVAS_W - 150, FLOOR_Y - 155);
+  drawHellTorch(ARENA_W - 150, FLOOR_Y - 155);
 
   // ── Hanging chains ──────────────────────────────────────────────────
   ctx.strokeStyle = "#44403c";
@@ -5506,7 +5506,7 @@ export function drawHellThroneBackground(
   for (let i = 0; i < 35; i++) {
     const x =
       (i * 79 + Math.sin(frame * 0.03 + i) * 22) %
-      CANVAS_W;
+      ARENA_W;
 
     const y =
       FLOOR_Y -
@@ -5546,13 +5546,13 @@ export function drawHellThroneBackground(
   ctx.fillRect(
     0,
     FLOOR_Y,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H - FLOOR_Y
   );
 
   // Red floor edge
   ctx.fillStyle = "#991b1b";
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, 3);
 }
 
 export function drawBlizzardPeakBackground(
@@ -5568,14 +5568,14 @@ export function drawBlizzardPeakBackground(
   sky.addColorStop(1, "#0b1e36");
 
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Cold mist glow
   const mist = ctx.createRadialGradient(
-    CANVAS_W / 2,
+    ARENA_W / 2,
     FLOOR_Y - 140,
     20,
-    CANVAS_W / 2,
+    ARENA_W / 2,
     FLOOR_Y - 140,
     360
   );
@@ -5584,7 +5584,7 @@ export function drawBlizzardPeakBackground(
   mist.addColorStop(1, "rgba(255,255,255,0)");
 
   ctx.fillStyle = mist;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Distant mountains ──────────────────────────────────────────────
   ctx.fillStyle = "#17365d";
@@ -5597,8 +5597,8 @@ export function drawBlizzardPeakBackground(
   ctx.lineTo(690, FLOOR_Y - 235);
   ctx.lineTo(860, FLOOR_Y - 120);
   ctx.lineTo(1000, FLOOR_Y - 210);
-  ctx.lineTo(CANVAS_W, FLOOR_Y - 120);
-  ctx.lineTo(CANVAS_W, FLOOR_Y);
+  ctx.lineTo(ARENA_W, FLOOR_Y - 120);
+  ctx.lineTo(ARENA_W, FLOOR_Y);
   ctx.lineTo(0, FLOOR_Y);
   ctx.closePath();
   ctx.fill();
@@ -5652,8 +5652,8 @@ export function drawBlizzardPeakBackground(
   ctx.lineTo(640, FLOOR_Y - 120);
   ctx.lineTo(780, FLOOR_Y - 68);
   ctx.lineTo(910, FLOOR_Y - 112);
-  ctx.lineTo(CANVAS_W, FLOOR_Y - 82);
-  ctx.lineTo(CANVAS_W, FLOOR_Y - 10);
+  ctx.lineTo(ARENA_W, FLOOR_Y - 82);
+  ctx.lineTo(ARENA_W, FLOOR_Y - 10);
   ctx.closePath();
   ctx.fill();
 
@@ -5671,7 +5671,7 @@ export function drawBlizzardPeakBackground(
   ctx.lineTo(640, FLOOR_Y - 120);
   ctx.lineTo(780, FLOOR_Y - 68);
   ctx.lineTo(910, FLOOR_Y - 112);
-  ctx.lineTo(CANVAS_W, FLOOR_Y - 82);
+  ctx.lineTo(ARENA_W, FLOOR_Y - 82);
   ctx.stroke();
 
   // Ice spikes in background
@@ -5699,7 +5699,7 @@ for (let i = 0; i < snowCount; i++) {
 
   const x =
     ((i * 91 + frame * windSpeed * speed) %
-      (CANVAS_W + 180)) -
+      (ARENA_W + 180)) -
     90;
 
   const y =
@@ -5750,7 +5750,7 @@ const streakCount = phase2 ? 55 : 26;
 for (let i = 0; i < streakCount; i++) {
   const x =
     (i * 47 + frame * (phase2 ? 17 : 10)) %
-    (CANVAS_W + 120);
+    (ARENA_W + 120);
 
   const y =
     (i * 29 + frame * (phase2 ? 5 : 3.2)) %
@@ -5782,7 +5782,7 @@ if (phase2) {
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     FLOOR_Y
   );
 }
@@ -5794,18 +5794,18 @@ if (phase2) {
   floor.addColorStop(1, "#2d5075");
 
   ctx.fillStyle = floor;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // Snowy ridge at the top of floor
   ctx.fillStyle = "#eff8ff";
   ctx.beginPath();
   ctx.moveTo(0, FLOOR_Y);
-  for (let x = 0; x <= CANVAS_W; x += 24) {
+  for (let x = 0; x <= ARENA_W; x += 24) {
     const y = FLOOR_Y + Math.sin(x * 0.045) * 4;
     if (x === 0) ctx.lineTo(x, y);
     else ctx.lineTo(x, y);
   }
-  ctx.lineTo(CANVAS_W, FLOOR_Y + 14);
+  ctx.lineTo(ARENA_W, FLOOR_Y + 14);
   ctx.lineTo(0, FLOOR_Y + 14);
   ctx.closePath();
   ctx.fill();
@@ -5830,7 +5830,7 @@ export function drawCrystalCavernBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
- const centerX = CANVAS_W / 2;
+ const centerX = ARENA_W / 2;
  const centerY = CANVAS_H / 3.5;
   const pulse = 1 + Math.sin(frame * 0.06) * 0.08;
 
@@ -5841,7 +5841,7 @@ export function drawCrystalCavernBackground(
   bg.addColorStop(1, "#06101a");
 
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // Cold blue glow
   const caveGlow = ctx.createRadialGradient(
@@ -5857,14 +5857,14 @@ export function drawCrystalCavernBackground(
   caveGlow.addColorStop(1, "rgba(0,0,0,0)");
 
   ctx.fillStyle = caveGlow;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Jagged cave ceiling ────────────────────────────────────────────
   ctx.fillStyle = "#0b1724";
   ctx.beginPath();
   ctx.moveTo(0, 0);
 
-  for (let x = 0; x <= CANVAS_W; x += 60) {
+  for (let x = 0; x <= ARENA_W; x += 60) {
     const y =
       25 +
       Math.sin(x * 0.04) * 18 +
@@ -5872,7 +5872,7 @@ export function drawCrystalCavernBackground(
     ctx.lineTo(x, y);
   }
 
-  ctx.lineTo(CANVAS_W, 0);
+  ctx.lineTo(ARENA_W, 0);
   ctx.closePath();
   ctx.fill();
 
@@ -5890,8 +5890,8 @@ export function drawCrystalCavernBackground(
   ctx.lineTo(670, 215);
   ctx.lineTo(790, 150);
   ctx.lineTo(900, 210);
-  ctx.lineTo(CANVAS_W, 150);
-  ctx.lineTo(CANVAS_W, FLOOR_Y);
+  ctx.lineTo(ARENA_W, 150);
+  ctx.lineTo(ARENA_W, FLOOR_Y);
   ctx.closePath();
   ctx.fill();
 
@@ -6025,7 +6025,7 @@ export function drawCrystalCavernBackground(
   // ── Frozen mist particles ──────────────────────────────────────────
   ctx.save();
   for (let i = 0; i < 48; i++) {
-    const x = (i * 91 + frame * 0.6) % CANVAS_W;
+    const x = (i * 91 + frame * 0.6) % ARENA_W;
     const y = ((i * 57 + frame * 0.35) % (FLOOR_Y - 10));
     const r = 1 + (i % 3);
 
@@ -6045,12 +6045,12 @@ export function drawCrystalCavernBackground(
   floor.addColorStop(1, "#163253");
 
   ctx.fillStyle = floor;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // icy shine on top edge
   ctx.fillStyle = "#eff6ff";
   ctx.globalAlpha = 0.85;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 4);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, 4);
   ctx.globalAlpha = 1;
 
   // floor cracks
@@ -6074,7 +6074,7 @@ export function drawAstralHaloBackground(
   frame: number,
   phase2: boolean = false
 ) {
- const cx = CANVAS_W / 2;
+ const cx = ARENA_W / 2;
  const cy = CANVAS_H / 2;
 
  const pulse =
@@ -6088,7 +6088,7 @@ export function drawAstralHaloBackground(
   sky.addColorStop(0.7, "#151838");
   sky.addColorStop(1, "#090b17");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // soft nebula haze
   const haze = ctx.createRadialGradient(
@@ -6104,12 +6104,12 @@ export function drawAstralHaloBackground(
   haze.addColorStop(0.75, "rgba(90,110,210,0.04)");
   haze.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = haze;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Star field ────────────────────────────────────────────────────
   ctx.save();
   for (let i = 0; i < (phase2 ? 170 : 120); i++) {
-    const x = (i * 137) % CANVAS_W;
+    const x = (i * 137) % ARENA_W;
     const y = (i * 89) % (FLOOR_Y + 40);
     const r = 0.8 + (i % 3) * 0.6;
     const a =
@@ -6154,8 +6154,8 @@ export function drawAstralHaloBackground(
     ctx.fill();
   };
 
-  drawPlanet(CANVAS_W - 165, 120, 42, "#7dd3fc", "#1e3a8a");
-  drawPlanet(CANVAS_W - 115, 145, 16, "#a5b4fc", "#312e81");
+  drawPlanet(ARENA_W - 165, 120, 42, "#7dd3fc", "#1e3a8a");
+  drawPlanet(ARENA_W - 115, 145, 16, "#a5b4fc", "#312e81");
 
   // ── Spiral galaxies ───────────────────────────────────────────────
   const drawGalaxy = (
@@ -6254,9 +6254,9 @@ drawGalaxy(160, FLOOR_Y - 150, 70, 22, -0.25, 1.2);
   drawSpire(95, FLOOR_Y - 70, 160, 52);
   drawSpire(220, FLOOR_Y - 35, 95, 36);
   drawSpire(320, FLOOR_Y - 52, 120, 42);
-  drawSpire(CANVAS_W - 95, FLOOR_Y - 70, 160, 52, -1);
-  drawSpire(CANVAS_W - 220, FLOOR_Y - 35, 95, 36, -1);
-  drawSpire(CANVAS_W - 320, FLOOR_Y - 52, 120, 42, -1);
+  drawSpire(ARENA_W - 95, FLOOR_Y - 70, 160, 52, -1);
+  drawSpire(ARENA_W - 220, FLOOR_Y - 35, 95, 36, -1);
+  drawSpire(ARENA_W - 320, FLOOR_Y - 52, 120, 42, -1);
   drawSpire(cx - 35, FLOOR_Y - 150, 85, 28);
   drawSpire(cx + 65, FLOOR_Y - 135, 70, 24);
 
@@ -6494,21 +6494,21 @@ if (phase2) {
   aura.addColorStop(1, "rgba(0,0,0,0)");
 
   ctx.fillStyle = aura;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 }
   // mist below platform
   const mist = ctx.createLinearGradient(0, FLOOR_Y + 55, 0, CANVAS_H);
   mist.addColorStop(0, "rgba(220,225,255,0.16)");
   mist.addColorStop(1, "rgba(220,225,255,0)");
   ctx.fillStyle = mist;
-  ctx.fillRect(0, FLOOR_Y + 55, CANVAS_W, CANVAS_H - FLOOR_Y - 55);
+  ctx.fillRect(0, FLOOR_Y + 55, ARENA_W, CANVAS_H - FLOOR_Y - 55);
 }
 
 export function drawObliteratorTempleBackground(
   ctx: CanvasRenderingContext2D,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
 
   const backY = 92;
   const floorTop = FLOOR_Y - 145;
@@ -6549,7 +6549,7 @@ export function drawObliteratorTempleBackground(
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H
   );
 
@@ -6586,7 +6586,7 @@ export function drawObliteratorTempleBackground(
   ctx.fillRect(
     0,
     backY,
-    CANVAS_W,
+    ARENA_W,
     floorTop - backY
   );
 
@@ -6617,7 +6617,7 @@ export function drawObliteratorTempleBackground(
     );
 
     ctx.lineTo(
-      CANVAS_W,
+      ARENA_W,
       y
     );
 
@@ -6632,7 +6632,7 @@ export function drawObliteratorTempleBackground(
       let x =
         (row % 2) * 34;
 
-      x < CANVAS_W;
+      x < ARENA_W;
 
       x += 68
     ) {
@@ -6683,7 +6683,7 @@ export function drawObliteratorTempleBackground(
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     backY + 28
   );
 
@@ -6711,7 +6711,7 @@ export function drawObliteratorTempleBackground(
   ) {
     const x =
       i *
-      (CANVAS_W / 8);
+      (ARENA_W / 8);
 
     ctx.beginPath();
 
@@ -6754,7 +6754,7 @@ export function drawObliteratorTempleBackground(
     );
 
     ctx.lineTo(
-      CANVAS_W -
+      ARENA_W -
         inset,
       y
     );
@@ -6775,7 +6775,7 @@ export function drawObliteratorTempleBackground(
     const baseX =
       side === -1
         ? 26
-        : CANVAS_W - 128;
+        : ARENA_W - 128;
 
 
     // Dark green outer structure
@@ -7169,7 +7169,7 @@ export function drawObliteratorTempleBackground(
   ctx.fillRect(
     0,
     floorTop,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H -
       floorTop
   );
@@ -7195,10 +7195,10 @@ export function drawObliteratorTempleBackground(
     210,
     330,
 
-    CANVAS_W - 330,
-    CANVAS_W - 210,
-    CANVAS_W - 120,
-    CANVAS_W - 30,
+    ARENA_W - 330,
+    ARENA_W - 210,
+    ARENA_W - 120,
+    ARENA_W - 30,
   ];
 
   for (
@@ -7258,7 +7258,7 @@ export function drawObliteratorTempleBackground(
     );
 
     ctx.lineTo(
-      CANVAS_W,
+      ARENA_W,
       y
     );
 
@@ -7356,7 +7356,7 @@ export function drawObliteratorTempleBackground(
   ctx.fillRect(
     0,
     FLOOR_Y - 7,
-    CANVAS_W,
+    ARENA_W,
     7
   );
 
@@ -7367,7 +7367,7 @@ export function drawObliteratorTempleBackground(
   ctx.fillRect(
     0,
     FLOOR_Y - 3,
-    CANVAS_W,
+    ARENA_W,
     2
   );
 
@@ -7388,7 +7388,7 @@ export function drawObliteratorTempleBackground(
         i * 83 +
         frame * 0.18
       ) %
-      CANVAS_W;
+      ARENA_W;
 
     const y =
       45 +
@@ -7433,7 +7433,7 @@ export function drawObliteratorEntrance(
   timer: number,
   frame: number
 ) {
-  const cx = CANVAS_W / 2;
+  const cx = ARENA_W / 2;
   const baseY = FLOOR_Y - 14;
 
   // Total entrance timing:
@@ -7603,9 +7603,9 @@ export function drawVoidBackground(
 ) {
   // Pure pitch-black void
   ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
-  const centerX = CANVAS_W / 2;
+  const centerX = ARENA_W / 2;
 
   // ── Entrance / exit at the top ─────────────────────────────────────
   const portalPulse =
@@ -7724,7 +7724,7 @@ export function drawChaosBackground(
   phase2: boolean = false,
   instability = 0
 ) {
-  const cx = CANVAS_W / 2 + Math.sin(frame * 0.71) * instability * 4;
+  const cx = ARENA_W / 2 + Math.sin(frame * 0.71) * instability * 4;
   const cy = CANVAS_H / 2 - 20 + Math.cos(frame * 0.59) * instability * 3;
   const orbPulse = 1 + Math.sin(frame * (phase2 ? 0.14 : 0.07)) * (phase2 ? 0.18 : 0.08);
 
@@ -7734,7 +7734,7 @@ export function drawChaosBackground(
   bg.addColorStop(0.55, "#120004");
   bg.addColorStop(1, "#050000");
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   ctx.save();
 
@@ -7751,7 +7751,7 @@ export function drawChaosBackground(
   haze.addColorStop(0.45, phase2 ? "rgba(120,0,80,0.12)" : "rgba(90,0,40,0.08)");
   haze.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = haze;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillRect(0, 0, ARENA_W, CANVAS_H);
 
   // ── Giant chaos orb ────────────────────────────────────────────────
   const orbR = (phase2 ? 82 : 58) * orbPulse * (1 + instability * 0.16);
@@ -7883,7 +7883,7 @@ export function drawChaosBackground(
 
   const watcherRows = 3;
   const watcherCols = 8;
-  const watcherSpacingX = CANVAS_W / (watcherCols + 1);
+  const watcherSpacingX = ARENA_W / (watcherCols + 1);
   const watcherSpacingY = 38;
 
   const initialsFor = (name: string) =>
@@ -7966,7 +7966,7 @@ export function drawChaosBackground(
   // ── Red stars / void sparks ────────────────────────────────────────
   ctx.shadowBlur = 0;
   for (let i = 0; i < (phase2 ? 70 : 40); i++) {
-    const sx = ((i * 173 + frame * (phase2 ? 0.4 : 0.1)) % CANVAS_W);
+    const sx = ((i * 173 + frame * (phase2 ? 0.4 : 0.1)) % ARENA_W);
     const sy = ((i * 97) % (CANVAS_H - 60));
     const sp = phase2
       ? 0.22 + Math.sin(frame * 0.08 + i) * 0.12
@@ -8071,7 +8071,7 @@ export function drawPlatforms(ctx: CanvasRenderingContext2D, boss?: BossState, f
   floorGrad.addColorStop(0, theme.ground);
   floorGrad.addColorStop(1, theme.deep);
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, CANVAS_H - FLOOR_Y);
 
   // Material details remain below the collision surface.
   ctx.strokeStyle = theme.edge;
@@ -8085,7 +8085,7 @@ export function drawPlatforms(ctx: CanvasRenderingContext2D, boss?: BossState, f
       ctx.quadraticCurveTo(x + 18, y - 7, x + 40, y + 2); ctx.stroke();
     }
   } else if (theme.material === "metal") {
-    for (let x = 0; x < CANVAS_W; x += 80) {
+    for (let x = 0; x < ARENA_W; x += 80) {
       ctx.strokeRect(x + 3, FLOOR_Y + 10, 72, 56);
       ctx.fillStyle = theme.edge;
       ctx.fillRect(x + 10, FLOOR_Y + 18, 3, 3);
@@ -8113,7 +8113,7 @@ export function drawPlatforms(ctx: CanvasRenderingContext2D, boss?: BossState, f
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = theme.edge;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, theme.material === "snow" ? 6 : 3);
+  ctx.fillRect(0, FLOOR_Y, ARENA_W, theme.material === "snow" ? 6 : 3);
   if (theme.material === "lava") {
     ctx.globalAlpha = 0.55 + Math.sin(frame * 0.04) * 0.15;
     ctx.strokeStyle = theme.edge; ctx.lineWidth = 2;
@@ -8163,8 +8163,9 @@ export function drawVoidPlatforms(
     },
 
     PLATFORMS[2],
+    ...voidBridgePlatforms(),
   ];
-  for (let i = 0; i < PLATFORMS.length; i++) {
+  for (let i = 0; i < voidPlatforms.length; i++) {
     const p = voidPlatforms[i];
 
     const pulse =
@@ -8679,11 +8680,11 @@ export function drawGlowingFloor(ctx: CanvasRenderingContext2D, intensity: numbe
   grad.addColorStop(0.25, `rgba(79,70,229,${intensity * pulse * 0.5})`);
   grad.addColorStop(1, `rgba(30,27,75,0)`);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, FLOOR_Y - 28, CANVAS_W, CANVAS_H - FLOOR_Y + 28);
+  ctx.fillRect(0, FLOOR_Y - 28, ARENA_W, CANVAS_H - FLOOR_Y + 28);
   // Crackling energy lines
   ctx.globalAlpha = intensity * pulse * 0.5;
   for (let i = 0; i < 12; i++) {
-    const lx = ((i / 12) * CANVAS_W + Math.sin(frame * 0.07 + i * 2.3) * 40 + CANVAS_W) % CANVAS_W;
+    const lx = ((i / 12) * ARENA_W + Math.sin(frame * 0.07 + i * 2.3) * 40 + ARENA_W) % ARENA_W;
     const crackH = 15 + Math.sin(frame * 0.15 + i) * 10;
     ctx.strokeStyle = i % 2 === 0 ? "#818cf8" : "#a78bfa";
     ctx.lineWidth = 1.5;
@@ -8701,7 +8702,7 @@ export function drawGlowingFloor(ctx: CanvasRenderingContext2D, intensity: numbe
   ctx.shadowBlur = 16;
   ctx.beginPath();
   ctx.moveTo(0, FLOOR_Y);
-  ctx.lineTo(CANVAS_W, FLOOR_Y);
+  ctx.lineTo(ARENA_W, FLOOR_Y);
   ctx.stroke();
   ctx.restore();
 }
@@ -8891,7 +8892,7 @@ export function drawBossEntranceEffects(
   else if (effect === "clawdian_jump") {
     const balconyY = (boss.state.entranceBalconyY as number) ?? 190;
     ctx.save();
-    const balconyX = CANVAS_W * 0.76;
+    const balconyX = ARENA_W * 0.76;
     ctx.fillStyle = "#7c8797";
     ctx.fillRect(balconyX - 95, balconyY, 190, 14);
     ctx.fillStyle = "#c7d0dc";
@@ -8911,7 +8912,7 @@ export function drawBossEntranceEffects(
     ctx.save();
     const flameAlpha = Math.max(0, Math.min(1, (progress - 0.18) / 0.7));
     for (let i = 0; i < 18; i++) {
-      const x = CANVAS_W / 2 + Math.sin(i * 2.1) * (45 + (i % 4) * 18);
+      const x = ARENA_W / 2 + Math.sin(i * 2.1) * (45 + (i % 4) * 18);
       const y = FLOOR_Y - 25 - ((frame * (0.8 + (i % 3) * 0.3) + i * 31) % 120);
       ctx.globalAlpha = 0.15 + flameAlpha * 0.45;
       ctx.fillStyle = i % 3 === 0 ? "#fde047" : i % 3 === 1 ? "#f97316" : "#dc2626";
@@ -9557,7 +9558,7 @@ export function drawBossEntranceEffects(
   }
 
   else if (effect === "calamitas_portal") {
-    const px = (boss.state.entrancePortalX as number) ?? CANVAS_W * 0.72;
+    const px = (boss.state.entrancePortalX as number) ?? ARENA_W * 0.72;
     const py = (boss.state.entrancePortalY as number) ?? FLOOR_Y - 145;
     const open = progress < 0.28
       ? Math.min(1, progress / 0.28)
@@ -9635,7 +9636,7 @@ export function drawBossEntranceEffects(
     ctx.save();
     const fade = 1 - Math.max(0, Math.min(1, (progress - 0.12) / 0.72));
     for (let i = 0; i < 50; i++) {
-      const x = (i * 53 + frame * 5.2) % CANVAS_W;
+      const x = (i * 53 + frame * 5.2) % ARENA_W;
       const y = 40 + (i * 31 + frame * 1.8) % (FLOOR_Y - 30);
       ctx.globalAlpha = 0.18 + fade * 0.5;
       ctx.strokeStyle = "#ffffff";
@@ -11950,7 +11951,7 @@ export function drawBossDeathSequence(
             i * 137 +
             frame * (2 + i % 3)
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         const startY =
           35 +
@@ -11966,13 +11967,13 @@ export function drawBossDeathSequence(
           );
 
         const endX =
-          CANVAS_W -
+          ARENA_W -
           (
             (
               i * 91 +
               frame * (3 + i % 2)
             ) %
-            CANVAS_W
+            ARENA_W
           );
 
         const endY =
@@ -12182,7 +12183,7 @@ export function drawBossDeathSequence(
           ctx.fillRect(
             offset,
             stripY,
-            CANVAS_W,
+            ARENA_W,
             stripH
           );
         }
@@ -12386,7 +12387,7 @@ export function drawBossDeathSequence(
       ctx.fillRect(
         0,
         0,
-        CANVAS_W,
+        ARENA_W,
         CANVAS_H
       );
 
@@ -12580,7 +12581,7 @@ export function drawBossDeathSequence(
         ctx.fillRect(
           0,
           0,
-          CANVAS_W,
+          ARENA_W,
           CANVAS_H
         );
 
@@ -12614,7 +12615,7 @@ export function drawBossDeathSequence(
         ctx.fillRect(
           0,
           0,
-          CANVAS_W,
+          ARENA_W,
           CANVAS_H
         );
 
@@ -14491,7 +14492,7 @@ export function drawBossPhase2Transformation(
       ctx.fillRect(
         0,
         0,
-        CANVAS_W,
+        ARENA_W,
         CANVAS_H
       );
 
@@ -14550,7 +14551,7 @@ export function drawBossPhase2Transformation(
     ctx.rect(
       cx,
       0,
-      CANVAS_W - cx,
+      ARENA_W - cx,
       CANVAS_H
     );
 
@@ -14699,7 +14700,7 @@ export function drawBossPhase2Transformation(
         ctx.fillRect(
           0,
           0,
-          CANVAS_W,
+          ARENA_W,
           CANVAS_H
         );
 
@@ -14809,7 +14810,7 @@ export function drawArenaDestruction(
     colorA: string,
     colorB: string,
     y = FLOOR_Y - 5,
-    spread = CANVAS_W
+    spread = ARENA_W
   ) => {
     ctx.save();
 
@@ -14885,7 +14886,7 @@ export function drawArenaDestruction(
               (i % 3) * 0.2
             )
         ) %
-        CANVAS_W;
+        ARENA_W;
 
       const rise =
         (
@@ -14955,7 +14956,7 @@ export function drawArenaDestruction(
         (
           i *
           (
-            CANVAS_W -
+            ARENA_W -
             90
           ) /
           Math.max(
@@ -15040,7 +15041,7 @@ export function drawArenaDestruction(
             i * 61 +
             frame * 0.9
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         const y =
           60 +
@@ -15093,8 +15094,8 @@ export function drawArenaDestruction(
 
       const streams = [
         188,
-        CANVAS_W / 2,
-        CANVAS_W - 188,
+        ARENA_W / 2,
+        ARENA_W - 188,
       ];
 
       for (
@@ -15163,7 +15164,7 @@ export function drawArenaDestruction(
           edgeSide > 0
             ? 55 +
               (i % 4) * 30
-            : CANVAS_W -
+            : ARENA_W -
               55 -
               (i % 4) * 30;
 
@@ -15292,7 +15293,7 @@ export function drawArenaDestruction(
 
         for (
           let x = 0;
-          x <= CANVAS_W;
+          x <= ARENA_W;
           x += 60
         ) {
           ctx.lineTo(
@@ -15366,7 +15367,7 @@ export function drawArenaDestruction(
           (
             i *
             (
-              CANVAS_W -
+              ARENA_W -
               100
             ) /
             8
@@ -15428,7 +15429,7 @@ export function drawArenaDestruction(
             i * 89 +
             23
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         const pulse =
           0.5 +
@@ -15488,7 +15489,7 @@ export function drawArenaDestruction(
             i * 77 +
             42
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         const len =
           9 +
@@ -15567,7 +15568,7 @@ export function drawArenaDestruction(
       ctx.fillRect(
         0,
         FLOOR_Y - 10,
-        CANVAS_W,
+        ARENA_W,
         14
       );
 
@@ -15593,7 +15594,7 @@ export function drawArenaDestruction(
               (i % 4) * 0.1
             )
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         const y =
           120 +
@@ -15642,7 +15643,7 @@ export function drawArenaDestruction(
           70 +
           i *
           (
-            CANVAS_W -
+            ARENA_W -
             140
           ) /
           7;
@@ -15701,7 +15702,7 @@ export function drawArenaDestruction(
             i *
             83
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         ctx.beginPath();
 
@@ -15786,7 +15787,7 @@ export function drawArenaDestruction(
           80 +
           i *
           (
-            CANVAS_W -
+            ARENA_W -
             160
           ) /
           6;
@@ -15838,7 +15839,7 @@ export function drawArenaDestruction(
           35 +
           i *
           (
-            CANVAS_W -
+            ARENA_W -
             70
           ) /
           7;
@@ -15877,7 +15878,7 @@ export function drawArenaDestruction(
             i * 73 +
             frame * 0.5
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         const y =
           (
@@ -15966,7 +15967,7 @@ export function drawArenaDestruction(
             i * 101 +
             frame * 1.2
           ) %
-          CANVAS_W;
+          ARENA_W;
 
         const y =
           (
@@ -16174,7 +16175,7 @@ export function drawArenaDestruction(
         ctx.fillRect(
           offset,
           y,
-          CANVAS_W,
+          ARENA_W,
           3 +
           (i % 3)
         );
@@ -18670,17 +18671,17 @@ export function drawCateusArenaBackground(
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H
   );
 
   // Soft sun glow behind the halo.
   const sun =
     ctx.createRadialGradient(
-      CANVAS_W / 2,
+      ARENA_W / 2,
       94,
       8,
-      CANVAS_W / 2,
+      ARENA_W / 2,
       94,
       330
     );
@@ -18710,7 +18711,7 @@ export function drawCateusArenaBackground(
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H
   );
 
@@ -18718,7 +18719,7 @@ export function drawCateusArenaBackground(
   ctx.save();
 
   ctx.translate(
-    CANVAS_W / 2,
+    ARENA_W / 2,
     86
   );
 
@@ -18989,7 +18990,7 @@ export function drawCateusArenaBackground(
     i++
   ) {
     const width =
-      CANVAS_W + 280;
+      ARENA_W + 280;
 
     const x =
       (
@@ -19031,7 +19032,7 @@ export function drawCateusArenaBackground(
     i++
   ) {
     const width =
-      CANVAS_W + 360;
+      ARENA_W + 360;
 
     const x =
       width -
@@ -19099,7 +19100,7 @@ export function drawCateusArenaBackground(
   ctx.fillRect(
     0,
     CANVAS_H - 160,
-    CANVAS_W,
+    ARENA_W,
     160
   );
 
@@ -19148,7 +19149,7 @@ export function drawCateusArenaBackground(
           (i % 5) * 0.04
         )
       ) %
-      CANVAS_W;
+      ARENA_W;
 
     const y =
       (
@@ -19248,12 +19249,12 @@ export function drawArceusArenaBackground(
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H
   );
 
   // Giant divine sun.
-  const sunX = CANVAS_W / 2;
+  const sunX = ARENA_W / 2;
   const sunY = 92;
 
   const sun = ctx.createRadialGradient(
@@ -19275,7 +19276,7 @@ export function drawArceusArenaBackground(
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     CANVAS_H
   );
 
@@ -19408,7 +19409,7 @@ export function drawArceusArenaBackground(
 
   // Clouds at multiple depths — still no actual floor/platform collision.
   for (let i = 0; i < 9; i++) {
-    const span = CANVAS_W + 320;
+    const span = ARENA_W + 320;
     const x =
       (
         i * 181 +
@@ -19430,7 +19431,7 @@ export function drawArceusArenaBackground(
   }
 
   for (let i = 0; i < 7; i++) {
-    const span = CANVAS_W + 420;
+    const span = ARENA_W + 420;
     const x =
       span -
       (
@@ -19464,7 +19465,7 @@ export function drawArceusArenaBackground(
         i * 149 +
         frame *
         (0.22 + (i % 5) * 0.05)
-      ) % CANVAS_W;
+      ) % ARENA_W;
 
     const y =
       (

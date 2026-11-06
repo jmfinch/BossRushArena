@@ -1,5 +1,5 @@
 import { BossDefinition, BossState, Player, Projectile } from "./types";
-import { CANVAS_H, CANVAS_W, FLOOR_Y } from "./constants";
+import { CANVAS_H, ARENA_W, FLOOR_Y } from "./constants";
 
 let nextId = 14000;
 function pid() { return nextId++; }
@@ -1166,7 +1166,7 @@ export const vharos: BossDefinition = {
           name: "meteorFall", duration: 80, cooldown: 125, lastUsed: -9999,
           execute(boss, player, projectiles) {
             for (let i = 0; i < 7; i++) {
-              const x = Math.max(30, Math.min(CANVAS_W - 30, player.pos.x + (i - 3) * 75));
+              const x = Math.max(30, Math.min(ARENA_W - 30, player.pos.x + (i - 3) * 75));
               projectiles.push({
                 id: pid(), pos: { x, y: -30 - i * 32 },
                 vel: { x: (i - 3) * 0.25, y: 6.5 + i * 0.2 },
@@ -3136,7 +3136,7 @@ ctx.fillRect(
   ) {
     const targetX =
       (boss.state.ruinDropTargetX as number | undefined) ??
-      CANVAS_W / 2;
+      ARENA_W / 2;
 
     const warningProgress = Math.max(
       0,
@@ -3334,7 +3334,7 @@ export const obliterator: BossDefinition = {
 
             const targetX =
               (boss.state.ruinDropTargetX as number | undefined) ??
-              CANVAS_W / 2;
+              ARENA_W / 2;
 
             // 90 frames = 1.5 seconds.
             // The warning is visible until this moment, then the ruins fall.
@@ -3353,7 +3353,7 @@ export const obliterator: BossDefinition = {
                     x: Math.max(
                       35,
                       Math.min(
-                        CANVAS_W - 35,
+                        ARENA_W - 35,
                         targetX + i * 56
                       )
                     ),
@@ -3473,7 +3473,7 @@ export const obliterator: BossDefinition = {
                   x: Math.max(
                     28,
                     Math.min(
-                      CANVAS_W - 28,
+                      ARENA_W - 28,
                       center +
                         i * 52 +
                         jitter

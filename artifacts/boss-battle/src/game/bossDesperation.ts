@@ -6,7 +6,7 @@ import {
 
 import {
   CANVAS_H,
-  CANVAS_W,
+  ARENA_W,
   FLOOR_Y,
 } from "./constants";
 
@@ -328,7 +328,7 @@ export function updateBossDesperation(
         30 +
         Math.random() *
         (
-          CANVAS_W -
+          ARENA_W -
           60
         );
 
@@ -383,7 +383,7 @@ export function updateBossDesperation(
         45 +
         Math.random() *
         (
-          CANVAS_W -
+          ARENA_W -
           90
         );
 
@@ -435,7 +435,7 @@ export function updateBossDesperation(
       const x =
         fromLeft
           ? -18
-          : CANVAS_W + 18;
+          : ARENA_W + 18;
 
       const y =
         70 +
@@ -565,7 +565,7 @@ export function updateBossDesperation(
         Math.max(
           0,
           Math.min(
-            CANVAS_W -
+            ARENA_W -
             player.w,
             player.pos.x +
             push
@@ -665,7 +665,7 @@ export function updateBossDesperation(
 
     case "void_leviathan": {
       const center =
-        CANVAS_W / 2 -
+        ARENA_W / 2 -
         player.w / 2;
 
       player.vel.x +=
@@ -1021,14 +1021,14 @@ export function drawBossDesperationEffects(
   ctx.fillRect(
     0,
     0,
-    CANVAS_W,
+    ARENA_W,
     7
   );
 
   ctx.fillRect(
     0,
     CANVAS_H - 7,
-    CANVAS_W,
+    ARENA_W,
     7
   );
 
@@ -1040,7 +1040,7 @@ export function drawBossDesperationEffects(
   );
 
   ctx.fillRect(
-    CANVAS_W - 7,
+    ARENA_W - 7,
     0,
     7,
     CANVAS_H

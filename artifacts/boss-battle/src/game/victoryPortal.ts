@@ -1,4 +1,4 @@
-import { CANVAS_H, CANVAS_W, FLOOR_Y, PLATFORMS } from "./constants";
+import { ARENA_W, CANVAS_H, CANVAS_W, FLOOR_Y, PLATFORMS } from "./constants";
 import type { Player } from "./types";
 
 export type PortalTheme = "standard" | "sand_temple" | "sky_temple" | "ember_ascent" | "void_ascent" |
@@ -27,7 +27,7 @@ export function createVictoryPortal(arena: string, floating: boolean, destinatio
   const theme = portalThemeForBoss(bossId);
   const centered = ["sand_temple", "sky_temple", "ember_ascent", "void_ascent"].includes(theme);
   const left = ["stone_dungeon", "hive", "web_cavern", "hell_gate", "machine_temple"].includes(theme);
-  const x = centered ? CANVAS_W / 2 : left ? 65 : CANVAS_W - 65;
+  const x = centered ? ARENA_W / 2 : left ? 65 : ARENA_W - 65;
   // The defeated Void Leviathan leaves its middle platform at its last height.
   // Use that surface for its centered ascent, rather than placing it over the abyss.
   if (arena === "void" && !floating) {

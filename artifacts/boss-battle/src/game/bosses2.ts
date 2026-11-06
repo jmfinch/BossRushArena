@@ -1,5 +1,5 @@
 import { BossDefinition, BossState, Player, Projectile } from "./types";
-import { CANVAS_W, CANVAS_H, FLOOR_Y } from "./constants";
+import { ARENA_W, CANVAS_H, FLOOR_Y } from "./constants";
 
 let _id = 3000;
 function pid() { return _id++; }
@@ -323,8 +323,8 @@ export const oceanLeviathan: BossDefinition = {
             // Spawn a wall with a clear 120px navigable gap so the player can dodge
             const gapCenter = 80 + Math.floor(Math.random() * 5) * 76; // gap snaps to one of 5 rows
             const gapHalf = 60; // 120px opening (player h = 44)
-            const dir = boss.pos.x > CANVAS_W / 2 ? -6 : 6;
-            const ox = boss.pos.x > CANVAS_W / 2 ? boss.pos.x : boss.pos.x + boss.def.w;
+            const dir = boss.pos.x > ARENA_W / 2 ? -6 : 6;
+            const ox = boss.pos.x > ARENA_W / 2 ? boss.pos.x : boss.pos.x + boss.def.w;
             for (let y = 50; y < CANVAS_H - 60; y += 56) {
               if (Math.abs(y + 28 - gapCenter) < gapHalf) continue; // skip gap rows
               projectiles.push({
@@ -626,7 +626,7 @@ export const seraphel: BossDefinition = {
             for (let i = 0; i < 8; i++) {
               projectiles.push({
                 id: pid(),
-                pos: { x: Math.random() * CANVAS_W, y: 0 },
+                pos: { x: Math.random() * ARENA_W, y: 0 },
                 vel: { x: (Math.random()-0.5)*2, y: 7 },
                 radius: 9, damage: 12, color: "#c4b5fd", fromBoss: true, life: 180, type: "laser",
               });
@@ -959,7 +959,7 @@ export const zyx: BossDefinition = {
             for (let i = 0; i < 10; i++) {
               projectiles.push({
                 id: pid(),
-                pos: { x: Math.random() * CANVAS_W, y: 20 },
+                pos: { x: Math.random() * ARENA_W, y: 20 },
                 vel: { x: (Math.random()-0.5)*3, y: 6 },
                 radius: 6, damage: 9, color: "#fbbf24", fromBoss: true, life: 160, type: "normal",
               });
@@ -1108,7 +1108,7 @@ export const crystallex: BossDefinition = {
             for (let i = 0; i < 10; i++) {
               projectiles.push({
                 id: pid(),
-                pos: { x: Math.random() * CANVAS_W, y: 20 },
+                pos: { x: Math.random() * ARENA_W, y: 20 },
                 vel: { x: (Math.random()-0.5)*3, y: 6 },
                 radius: 8, damage: 11, color: "#7dd3fc", fromBoss: true, life: 170, type: "ice",
               });
@@ -1253,7 +1253,7 @@ export const mirefall: BossDefinition = {
             for (let i = 0; i < 10; i++) {
               projectiles.push({
                 id: pid(),
-                pos: { x: Math.random() * CANVAS_W, y: 0 },
+                pos: { x: Math.random() * ARENA_W, y: 0 },
                 vel: { x: (Math.random()-0.5)*2, y: 6 },
                 radius: 8, damage: 10, color: "#4ade80", fromBoss: true, life: 160, type: "poison",
               });
@@ -1395,7 +1395,7 @@ export const nexus: BossDefinition = {
               projectiles.push({
                 id: pid(),
                 pos: { x: boss.pos.x + boss.def.w/2, y: boss.pos.y + boss.def.h/2 },
-                vel: { x: boss.pos.x > CANVAS_W/2 ? -10 : 10, y: (i-2)*2.5 },
+                vel: { x: boss.pos.x > ARENA_W/2 ? -10 : 10, y: (i-2)*2.5 },
                 radius: 7, damage: 11, color: "#38bdf8", fromBoss: true, life: 140, type: "laser",
               });
             }
@@ -1590,7 +1590,7 @@ export const gorgath: BossDefinition = {
             for (let i = 0; i < 12; i++) {
               projectiles.push({
                 id: pid(),
-                pos: { x: Math.random() * CANVAS_W, y: 0 },
+                pos: { x: Math.random() * ARENA_W, y: 0 },
                 vel: { x: (Math.random()-0.5)*2, y: 9 },
                 radius: 7, damage: 13, color: "#fde047", fromBoss: true, life: 140, type: "laser",
               });
@@ -1727,7 +1727,7 @@ export const eclipseSpecter: BossDefinition = {
             for (let i = 0; i < 10; i++) {
               projectiles.push({
                 id: pid(),
-                pos: { x: Math.random() * CANVAS_W, y: 0 },
+                pos: { x: Math.random() * ARENA_W, y: 0 },
                 vel: { x: (Math.random()-0.5)*3, y: 7 },
                 radius: 8, damage: 11, color: "#e879f9", fromBoss: true, life: 160, type: "normal",
               });
@@ -1930,4 +1930,3 @@ export const arachnia: BossDefinition = {
   ],
   drawBoss: arachniaDraw,
 };
-

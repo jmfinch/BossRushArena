@@ -7,7 +7,7 @@ const BOOST_SPAWN_COOLDOWN_MS = 13_000;
 import { WEAPONS, BOW_CAPACITY, tickBow, spendArrow, createWeaponAttack } from "./weapons";
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { Player, BossState, Projectile, FloatingText, WeaponType, PlayerSkin, } from "./types";
-import { CANVAS_W, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
+import { CANVAS_W, ARENA_W, configureArenaWorld, arenaCameraTarget, voidBridgePlatforms, CANVAS_H, FLOOR_Y, GRAVITY, PLAYER_SPEED, PLAYER_JUMP, SHOOT_COOLDOWN, PLAYER_BULLET_SPEED, PLAYER_BULLET_DAMAGE, PLATFORMS, PLAYER_MAX_HP } from "./constants";
 import {
   drawBackground,
   drawForestBackground,
@@ -260,6 +260,8 @@ export default function GameEngine({
   playerUpgrades = DEFAULT_PLAYER_UPGRADES,
   cheatSettings = DEFAULT_CHEAT_SETTINGS,
 }: Props) {
+  configureArenaWorld(bossDef.id, training);
+  const arenaCameraRef = useRef(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
   const keysRef = useRef<Keys>({ left: false, right: false, up: false, down: false, jump: false, shoot: false, ability: false });
@@ -761,7 +763,7 @@ export default function GameEngine({
         else p.vel.y *= 0.88;
         if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
-        p.pos.x = Math.max(minPlayerX, Math.min(CANVAS_W - p.w, p.pos.x));
+        p.pos.x = Math.max(minPlayerX, Math.min(ARENA_W - p.w, p.pos.x));
         p.pos.y = Math.max(0, Math.min(CANVAS_H - p.h - 30, p.pos.y));
         p.onGround = false;
       } 
@@ -777,7 +779,7 @@ export default function GameEngine({
         p.vel.y += GRAVITY;
         if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
-        p.pos.x = Math.max(minPlayerX, Math.min(CANVAS_W - p.w, p.pos.x));
+        p.pos.x = Math.max(minPlayerX, Math.min(ARENA_W - p.w, p.pos.x));
         p.onGround = false;
         
         if (
@@ -803,6 +805,7 @@ export default function GameEngine({
                     PLATFORMS[1].y,
                 },
                 PLATFORMS[2],
+                ...voidBridgePlatforms(),
               ]
             : PLATFORMS;
 
@@ -1035,7 +1038,7 @@ if (
 
   // Spawn high above the platforms
   boss.pos.x =
-    CANVAS_W / 2 -
+    ARENA_W / 2 -
     boss.def.w / 2;
 
   boss.pos.y = 45;
@@ -1082,7 +1085,7 @@ if (
           ) {
             // Phase 2 begins back at the top of the Void arena.
             boss.pos.x =
-              CANVAS_W / 2 -
+              ARENA_W / 2 -
               boss.def.w / 2;
 
             boss.pos.y = 45;
@@ -1248,7 +1251,7 @@ if (
         boss.state.maledictusDiveTimer = ((boss.state.maledictusDiveTimer as number) ?? 0) + 1;
         const t = boss.state.maledictusDiveTimer as number;
         const divePhase = boss.state.maledictusDivePhase as string;
-        const centerX = CANVAS_W / 2 - boss.def.w / 2;
+        const centerX = ARENA_W / 2 - boss.def.w / 2;
 
         if (divePhase === "rise") {
           boss.pos.x += Math.sign(centerX - boss.pos.x) * Math.min(Math.abs(centerX - boss.pos.x), 6);
@@ -1271,10 +1274,10 @@ if (
         } else {
           boss.pos.x += boss.vel.x;
           boss.pos.y += boss.vel.y;
-          if (t >= 42 || boss.pos.x < -boss.def.w || boss.pos.x > CANVAS_W + boss.def.w || boss.pos.y > CANVAS_H + boss.def.h) {
+          if (t >= 42 || boss.pos.x < -boss.def.w || boss.pos.x > ARENA_W + boss.def.w || boss.pos.y > CANVAS_H + boss.def.h) {
             boss.state.maledictusDivePhase = undefined;
             boss.state.maledictusDiveTimer = 0;
-            boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, boss.pos.x));
+            boss.pos.x = Math.max(20, Math.min(ARENA_W - boss.def.w - 20, boss.pos.x));
             boss.pos.y = FLOOR_Y - boss.def.h;
             boss.vel.x = 0;
             boss.vel.y = 0;
@@ -1290,7 +1293,7 @@ if (
       if (boss.def.id === "scylla" && boss.state.scyllaSlamPhase) {
         boss.state.scyllaSlamTimer = ((boss.state.scyllaSlamTimer as number) ?? 0) + 1;
         const t = boss.state.scyllaSlamTimer as number;
-        const centerX = CANVAS_W / 2 - boss.def.w / 2;
+        const centerX = ARENA_W / 2 - boss.def.w / 2;
         const slamPhase = boss.state.scyllaSlamPhase as string;
 
         if (slamPhase === "move") {
@@ -1346,7 +1349,7 @@ if (
       if (boss.def.id === "sandworm" && boss.state.slamming && boss.phase >= 1) {
         boss.state.slamTimer = ((boss.state.slamTimer as number) ?? 0) + 1;
         const t = boss.state.slamTimer as number;
-        const centerX = CANVAS_W / 2 - boss.def.w / 2;
+        const centerX = ARENA_W / 2 - boss.def.w / 2;
 
         if (boss.state.slamPhase === "center") {
           const dx = centerX - boss.pos.x;
@@ -1408,7 +1411,7 @@ if (
       if (boss.def.id === "shadow_golem" && boss.state.doingVoidBurst) {
         boss.state.voidBurstTimer = ((boss.state.voidBurstTimer as number) ?? 0) + 1;
         const t = boss.state.voidBurstTimer as number;
-        const centerX = CANVAS_W / 2 - boss.def.w / 2;
+        const centerX = ARENA_W / 2 - boss.def.w / 2;
 
         if (boss.state.voidBurstPhase === "center") {
           const dx = centerX - boss.pos.x;
@@ -1468,7 +1471,7 @@ if (
         if ((boss.state.burrowTimer as number) < 45) {
           boss.pos.y += 2.5;
         } else if ((boss.state.burrowTimer as number) < 90) {
-          boss.pos.x = Math.random() * (CANVAS_W - 200) + 80;
+          boss.pos.x = Math.random() * (ARENA_W - 200) + 80;
         } else {
           boss.pos.y -= 3;
           boss.state.emerged = Math.min(1, boss.pos.y < FLOOR_Y - boss.def.h ? 1 : 0);
@@ -1526,7 +1529,7 @@ if (boss.def.id === "void_leviathan") {
     (3 - 2 * progress);
 
   boss.pos.x =
-    CANVAS_W / 2 -
+    ARENA_W / 2 -
     boss.def.w / 2;
 
   boss.pos.y =
@@ -1585,7 +1588,7 @@ else {
       // ── UKKO: Forest Guardian (stationary) ───────────────────────────────────
       if (boss.def.id === "ukko") {
         if (!boss.state.ukkoInitialized) {
-          boss.pos.x = CANVAS_W - boss.def.w - 50;
+          boss.pos.x = ARENA_W - boss.def.w - 50;
           boss.pos.y = FLOOR_Y - boss.def.h;
           boss.vel.x = 0; boss.vel.y = 0;
           boss.state.ukkoInitialized = true;
@@ -1596,16 +1599,16 @@ else {
         boss.state.bombTimer = ((boss.state.bombTimer as number) ?? 0) + 1;
         if ((boss.state.bombTimer as number) > 0 && (boss.state.bombTimer as number) % 600 === 0) {
           (boss.state.bombs as Array<{x: number; y: number; id: number}>).push({
-            x: 80 + Math.random() * (CANVAS_W - 200), y: FLOOR_Y - 30, id: frame,
+            x: 80 + Math.random() * (ARENA_W - 200), y: FLOOR_Y - 30, id: frame,
           });
         }
         // Phase 2 arena slam
         if (boss.state.ukkoSlamming) {
           boss.state.ukkoSlamTimer = ((boss.state.ukkoSlamTimer as number) ?? 0) + 1;
-          const originX = CANVAS_W - boss.def.w - 50;
+          const originX = ARENA_W - boss.def.w - 50;
           const originY = FLOOR_Y - boss.def.h;
           if (boss.state.ukkoSlamPhase === "descend") {
-            const tdx = CANVAS_W / 2 - boss.def.w / 2 - boss.pos.x;
+            const tdx = ARENA_W / 2 - boss.def.w / 2 - boss.pos.x;
             boss.pos.x += Math.sign(tdx) * Math.min(Math.abs(tdx), 6);
             boss.pos.y = Math.min(FLOOR_Y - boss.def.h, boss.pos.y + 4);
             if (boss.pos.y >= FLOOR_Y - boss.def.h && Math.abs(tdx) < 20) {
@@ -1671,7 +1674,7 @@ if (boss.def.id === "void_leviathan") {
     boss.pos.x = Math.max(
       20,
       Math.min(
-        CANVAS_W - boss.def.w - 20,
+        ARENA_W - boss.def.w - 20,
         boss.pos.x
       )
     );
@@ -1756,7 +1759,7 @@ else if (
       Math.max(
         35,
         Math.min(
-          CANVAS_W -
+          ARENA_W -
           boss.def.w -
           35,
           boss.pos.x
@@ -1786,7 +1789,7 @@ else if (
   boss.vel.y = 0;
 
   boss.pos.x =
-    CANVAS_W / 2 -
+    ARENA_W / 2 -
     boss.def.w / 2;
 
   boss.pos.y =
@@ -1865,7 +1868,7 @@ else {
     boss.pos.x = Math.max(
       0,
       Math.min(
-        CANVAS_W - boss.def.w,
+        ARENA_W - boss.def.w,
         boss.pos.x
       )
      );
@@ -1961,7 +1964,7 @@ else {
 
         p.pos.x += p.vel.x; p.pos.y += p.vel.y; p.life--;
 
-        if (p.life <= 0 || p.pos.x < -50 || p.pos.x > CANVAS_W + 50 || p.pos.y < -100 || p.pos.y > CANVAS_H + 50) {
+        if (p.life <= 0 || p.pos.x < -50 || p.pos.x > ARENA_W + 50 || p.pos.y < -100 || p.pos.y > CANVAS_H + 50) {
           projs.splice(i, 1); continue;
         }
 
@@ -2159,7 +2162,7 @@ else {
         // after the intro animation finishes.
         if (boss.def.id === "hive_mind") {
           state.entranceTargetX =
-            CANVAS_W / 2 -
+            ARENA_W / 2 -
             boss.def.w / 2;
 
           state.entranceTargetY =
@@ -2210,7 +2213,7 @@ else {
 
         case "clawdian": {
           state.entranceEffect = "clawdian_jump";
-          const balconyX = CANVAS_W * 0.76 - boss.def.w / 2;
+          const balconyX = ARENA_W * 0.76 - boss.def.w / 2;
           const balconyY = 190;
           const startY = balconyY - boss.def.h;
           state.entranceBalconyY = balconyY;
@@ -2228,7 +2231,7 @@ else {
 
         case "satan": {
           state.entranceEffect = "satan_throne";
-          const throneX = CANVAS_W / 2 - boss.def.w / 2;
+          const throneX = ARENA_W / 2 - boss.def.w / 2;
           const seatedY = FLOOR_Y - 88 - boss.def.h * 0.72;
           const standingY = FLOOR_Y - boss.def.h - 48;
 
@@ -2282,7 +2285,7 @@ else {
 
         case "calamitas": {
           state.entranceEffect = "calamitas_portal";
-          const portalX = CANVAS_W * 0.72;
+          const portalX = ARENA_W * 0.72;
           const portalY = FLOOR_Y - 145;
           state.entrancePortalX = portalX;
           state.entrancePortalY = portalY;
@@ -2368,7 +2371,7 @@ else {
         case "zyx": {
           state.entranceEffect = "swarm_arrival";
           const q = easeOut(Math.max(0, Math.min(1, (progress - 0.10) / 0.70)));
-          boss.pos.x = lerp(CANVAS_W + 90, tx, q);
+          boss.pos.x = lerp(ARENA_W + 90, tx, q);
           boss.pos.y = lerp(70, ty, q) - Math.sin(q * Math.PI) * 45;
           state.entranceAlpha = 0.35 + q * 0.65;
           break;
@@ -2376,7 +2379,7 @@ else {
 
         case "cerberus": {
           state.entranceEffect = "hell_charge";
-          const gateX = CANVAS_W / 2 - boss.def.w / 2;
+          const gateX = ARENA_W / 2 - boss.def.w / 2;
           const q = easeOut(Math.max(0, Math.min(1, (progress - 0.22) / 0.62)));
           boss.pos.x = lerp(gateX, tx, q);
           boss.pos.y = ty - Math.sin(q * Math.PI * 3) * 9;
@@ -2459,6 +2462,10 @@ else {
         return;
       }
 
+      const focusX = introTimerRef.current > 0 ? boss.pos.x + boss.def.w / 2 : player.pos.x + player.w / 2;
+      const targetCamera = arenaCameraTarget(focusX);
+      arenaCameraRef.current += (targetCamera - arenaCameraRef.current) * (1 - Math.exp(-elapsedFrameMs / 120));
+      ctx.save(); ctx.translate(-arenaCameraRef.current, 0);
 
      if (
        boss.def.id === "arceus" ||
@@ -2669,7 +2676,7 @@ else if (
               ctx.rect(
                 0,
                 0,
-                CANVAS_W,
+                ARENA_W,
                 FLOOR_Y + 4
               );
               ctx.clip();
@@ -2773,7 +2780,7 @@ else if (
             ctx.rect(
               0,
               0,
-              CANVAS_W,
+              ARENA_W,
               FLOOR_Y -
                 boss.def.h *
                   (1 - pct) +
@@ -2818,7 +2825,7 @@ else if (
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
       const portal = victoryPortalRef.current;
-      if (portal) drawVictoryPortal(ctx, portal, frame, !portalJourneyRef.current && !["explosion", "complete"].includes(calamitasEscapeRef.current?.phase ?? "") && nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+
 
       // Player
       const journey = portalJourneyRef.current;
@@ -2844,15 +2851,40 @@ else if (
         ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.moveTo(x - 11, y); ctx.lineTo(x + 11, y); ctx.moveTo(x, y - 11); ctx.lineTo(x, y + 11); ctx.stroke(); ctx.restore();
       }
 
+      ctx.restore();
+      if (portal) {
+        const screenPortal = { ...portal, x: portal.x - arenaCameraRef.current };
+        if (screenPortal.x > -55 && screenPortal.x < CANVAS_W + 55) drawVictoryPortal(ctx, screenPortal, frame, !portalJourneyRef.current && nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+        else {
+          const right = screenPortal.x >= CANVAS_W;
+          const route = portal.destination === "next" ? "Next boss" : portal.destination === "finish" ? "Finish run" : "Exit";
+          const label = right ? `${route} →` : `← ${route}`;
+          ctx.save(); ctx.font = "bold 14px monospace"; ctx.textAlign = right ? "right" : "left";
+          const width = ctx.measureText(label).width + 16;
+          ctx.fillStyle = "rgba(2,6,23,.85)"; ctx.fillRect(right ? CANVAS_W - width - 10 : 10, 105, width, 26);
+          ctx.fillStyle = "#67e8f9"; ctx.fillText(label, right ? CANVAS_W - 18 : 18, 123); ctx.restore();
+        }
+      }
       // HUD
       if (!calamitasEscapeRef.current) drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
+      if (boss.hp > 0 && ARENA_W > CANVAS_W) {
+        const bossX = boss.pos.x + boss.def.w / 2 - arenaCameraRef.current;
+        if (bossX < 0 || bossX > CANVAS_W) {
+          const right = bossX > CANVAS_W;
+          ctx.save(); ctx.font = "bold 13px monospace"; ctx.textAlign = right ? "right" : "left";
+          const label = right ? `${boss.def.name} →` : `← ${boss.def.name}`;
+          const width = ctx.measureText(label).width + 16;
+          ctx.fillStyle = "rgba(2,6,23,.85)"; ctx.fillRect(right ? CANVAS_W - width - 10 : 10, 105, width, 25);
+          ctx.fillStyle = "#fef08a"; ctx.fillText(label, right ? CANVAS_W - 18 : 18, 122); ctx.restore();
+        }
+      }
       const boosts = boostRef.current;
       ctx.save();
       ctx.textAlign = "center";
       ctx.font = "bold 16px monospace";
       if (boosts.pickup >= 0) {
         const color = ["#fbbf24", "#67e8f9", "#86efac"][boosts.pickup];
-        const x = CANVAS_W / 2;
+        const x = ARENA_W / 2 - arenaCameraRef.current;
         const y = FLOOR_Y - 25 + Math.sin(frame * 0.09) * 4;
         ctx.save();
         ctx.shadowColor = color;
@@ -2930,7 +2962,7 @@ else if (
 
       // Floating damage numbers
       const fts = floatingTextsRef.current;
-      ctx.save();
+      ctx.save(); ctx.translate(-arenaCameraRef.current, 0);
       ctx.textAlign = "center";
       for (let i = fts.length - 1; i >= 0; i--) {
         const ft = fts[i];
@@ -3007,7 +3039,7 @@ if (!training && boss.hp <= 0 && boss.deathTimer > 0) {
         // A missed jump retries only the escape, preserving the earned boss clear.
         calamitasEscapeRef.current = createCalamitasEscape(escape.attempts + 1);
         victoryPortalRef.current = null;
-        player.pos.x = CANVAS_W / 2 - player.w / 2;
+        player.pos.x = ARENA_W / 2 - player.w / 2;
         player.pos.y = FLOOR_Y - player.h;
         player.vel.x = 0; player.vel.y = 0; player.onGround = true;
       }
@@ -3457,18 +3489,18 @@ if (boss.def.arena === "witch_tower_top") {
     // One zone targets where the player currently is
     const targetX = Math.max(
       90,
-      Math.min(CANVAS_W - 90, playerCenterX)
+      Math.min(ARENA_W - 90, playerCenterX)
     );
 
     // Second zone appears somewhere else
     let randomX =
-      100 + Math.random() * (CANVAS_W - 200);
+      100 + Math.random() * (ARENA_W - 200);
 
     // Try not to overlap the targeted zone too much
     if (Math.abs(randomX - targetX) < 180) {
       randomX =
-        targetX < CANVAS_W / 2
-          ? CANVAS_W - 160
+        targetX < ARENA_W / 2
+          ? ARENA_W - 160
           : 160;
     }
 
@@ -3622,7 +3654,7 @@ boost.elapsed += elapsedFrameMs;
 if (boost.pickup < 0 && boost.elapsed >= boost.next) {
   boost.pickup = boost.count++ % 3;
 }
-if (boost.pickup >= 0 && Math.abs(player.pos.x + player.w / 2 - CANVAS_W / 2) < 55
+if (boost.pickup >= 0 && Math.abs(player.pos.x + player.w / 2 - ARENA_W / 2) < 55
   && player.pos.y + player.h >= FLOOR_Y - 42 && player.pos.y < FLOOR_Y) {
   if (boost.pickup === 0) boost.powerUntil = boost.elapsed + 8000;
   if (boost.pickup === 1) boost.hasteUntil = boost.elapsed + 8000;

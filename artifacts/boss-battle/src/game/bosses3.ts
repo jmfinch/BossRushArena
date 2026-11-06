@@ -1,5 +1,5 @@
 import { BossDefinition, BossState, Player, Projectile } from "./types";
-import { CANVAS_W, CANVAS_H, FLOOR_Y } from "./constants";
+import { ARENA_W, CANVAS_H, FLOOR_Y } from "./constants";
 
 let _id = 9000;
 function pid() { return _id++; }
@@ -189,7 +189,7 @@ export const cerberus: BossDefinition = {
           name: "hellStomp",
           duration: 600, cooldown: 760, lastUsed: -9999,
           execute(boss, player) {
-            boss.state.cerberusSlamSide = player.pos.x < CANVAS_W / 2 ? "right" : "left";
+            boss.state.cerberusSlamSide = player.pos.x < ARENA_W / 2 ? "right" : "left";
             boss.state.cerberusSlamPhase = "moving";
             boss.state.cerberusSlamTimer = 0;
             boss.vel.y = 0;
@@ -200,7 +200,7 @@ export const cerberus: BossDefinition = {
             const side = boss.state.cerberusSlamSide as string;
 
             if (boss.state.cerberusSlamPhase === "moving") {
-              const targetX = side === "left" ? 20 : CANVAS_W - boss.def.w - 20;
+              const targetX = side === "left" ? 20 : ARENA_W - boss.def.w - 20;
               const dx = targetX - boss.pos.x;
               boss.pos.x += Math.sign(dx) * Math.min(Math.abs(dx), 11);
               boss.pos.y = FLOOR_Y - boss.def.h;
@@ -219,7 +219,7 @@ export const cerberus: BossDefinition = {
             } else if (boss.state.cerberusSlamPhase === "jumping") {
               boss.vel.y += 0.65;
               boss.pos.y += boss.vel.y;
-              const targetCX = CANVAS_W / 2 - boss.def.w / 2;
+              const targetCX = ARENA_W / 2 - boss.def.w / 2;
               boss.pos.x += Math.sign(targetCX - boss.pos.x) * Math.min(Math.abs(targetCX - boss.pos.x), 8);
               if (boss.pos.y + boss.def.h >= FLOOR_Y) {
                 boss.pos.y = FLOOR_Y - boss.def.h; boss.vel.y = 0;
@@ -228,7 +228,7 @@ export const cerberus: BossDefinition = {
                 for (let i = 0; i < 8; i++) {
                   projs.push({
                     id: pid(),
-                    pos: { x: 40 + Math.random() * (CANVAS_W - 80), y: -40 - Math.random() * 80 },
+                    pos: { x: 40 + Math.random() * (ARENA_W - 80), y: -40 - Math.random() * 80 },
                     vel: { x: (Math.random() - 0.5) * 2.5, y: 7 + Math.random() * 5 },
                     radius: 10, damage: 18, color: "#92400e",
                     fromBoss: true, life: 320, type: "debris",
@@ -621,7 +621,7 @@ export const calamitas: BossDefinition = {
           duration: 80, cooldown: 220, lastUsed: -9999,
           execute(boss, player, projs) {
             // Teleport close to player, then burst
-            boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
+            boss.pos.x = Math.max(20, Math.min(ARENA_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
             boss.pos.y = Math.max(40, player.pos.y - 40);
             burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 4, 5.5, 7, "#ef4444", 8, "fire", projs);
           },
@@ -705,7 +705,7 @@ export const calamitas: BossDefinition = {
           name: "m_blinkStrike",
           duration: 80, cooldown: 180, lastUsed: -9999,
           execute(boss, player, projs) {
-            boss.pos.x = Math.max(20, Math.min(CANVAS_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
+            boss.pos.x = Math.max(20, Math.min(ARENA_W - boss.def.w - 20, player.pos.x - boss.def.w / 2));
             boss.pos.y = Math.max(40, player.pos.y - 40);
             burst(boss.pos.x + boss.def.w/2, boss.pos.y + boss.def.h/2, 5, 6, 8, "#ef4444", 9, "fire", projs);
           },
