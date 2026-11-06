@@ -2494,6 +2494,7 @@ else {
      else if (boss.def.arena === "hell_gate") drawHellGateBackground(ctx, frame);
      else if (boss.def.arena === "hell_throne") drawHellThroneBackground(ctx, frame);
      else if (boss.def.arena === "blizzard_peak") drawBlizzardPeakBackground(ctx,frame,boss.phase >= 1);
+     else if (boss.def.id === "calamitas") drawCalamitasHorizon(ctx, null, frame);
      else if (boss.def.arena === "chaos") drawChaosBackground(ctx, frame, boss.phase >= 1, calamitasInstability(calamitasEscapeRef.current));
      else if (boss.def.arena === "sky_palace_gate") drawSkyPalaceGateBackground(ctx, frame);
      else if (boss.def.arena === "sky_palace_interior") drawSkyPalaceInteriorBackground(ctx, frame);

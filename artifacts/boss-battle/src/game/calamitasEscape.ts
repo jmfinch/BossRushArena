@@ -18,9 +18,9 @@ const STEPS = Array.from({ length: 6 }, (_, i) => ({ x: -152 - i * 200, y: FLOOR
 export function calamitasCameraTarget(playerX: number): number {
   return Math.max(CALAMITAS_WORLD_LEFT, Math.min(0, playerX - CANVAS_W / 2));
 }
-export function calamitasOrbCenter(state: CalamitasEscape) {
+export function calamitasOrbCenter(state: Pick<CalamitasEscape, "cameraX"> | null) {
   // Tiny background parallax keeps the distant orb separate from the moving bridge.
-  return { x: CANVAS_W * 0.52 - state.cameraX * 0.025, y: CANVAS_H * 0.4 };
+  return { x: CANVAS_W * 0.52 - (state?.cameraX ?? 0) * 0.025, y: CANVAS_H * 0.4 };
 }
 
 export function createCalamitasEscape(attempts = 0): CalamitasEscape {
@@ -78,12 +78,13 @@ export function calamitasPlatforms(state: CalamitasEscape | null): EscapePlatfor
   });
   return [main, ...steps];
 }
-export function drawCalamitasHorizon(ctx: CanvasRenderingContext2D, state: CalamitasEscape, frame: number) {
+export function drawCalamitasHorizon(ctx: CanvasRenderingContext2D, state: CalamitasEscape | null, frame: number) {
   ctx.save();
   const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
   sky.addColorStop(0, "#080414"); sky.addColorStop(0.55, "#250611"); sky.addColorStop(1, "#07020e");
   ctx.fillStyle = sky; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   const intensity = calamitasInstability(state);
+  const cameraX = state?.cameraX ?? 0;
   const center = calamitasOrbCenter(state);
   const cx = center.x + Math.sin(frame * 0.71) * intensity * 4;
   const cy = center.y + Math.cos(frame * 0.59) * intensity * 3;
@@ -92,7 +93,7 @@ export function drawCalamitasHorizon(ctx: CanvasRenderingContext2D, state: Calam
   haze.addColorStop(0, "rgba(255,70,100,.4)"); haze.addColorStop(0.5, "rgba(150,15,80,.17)"); haze.addColorStop(1, "rgba(60,0,30,0)");
   ctx.fillStyle = haze; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   for (let i = 0; i < 70; i++) {
-    const x = ((i * 173 - state.cameraX * 0.015) % CANVAS_W + CANVAS_W) % CANVAS_W;
+    const x = ((i * 173 - cameraX * 0.015) % CANVAS_W + CANVAS_W) % CANVAS_W;
     const y = i * 97 % CANVAS_H;
     ctx.fillStyle = i % 3 ? "rgba(244,114,182,.2)" : "rgba(216,180,254,.3)";
     ctx.fillRect(x, y, i % 5 ? 1 : 2, 2);
@@ -115,7 +116,7 @@ export function drawCalamitasHorizon(ctx: CanvasRenderingContext2D, state: Calam
   // Remote rock silhouettes reinforce the horizon without adding collision.
   ctx.fillStyle = "rgba(30,10,40,.65)";
   for (let i = 0; i < 7; i++) {
-    const x = i * 170 - (state.cameraX * 0.06 % 170), y = CANVAS_H - 48 + i % 3 * 15;
+    const x = i * 170 - (cameraX * 0.06 % 170), y = CANVAS_H - 48 + i % 3 * 15;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 80, y - 9); ctx.lineTo(x + 58, y + 17); ctx.lineTo(x + 23, y + 26); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
