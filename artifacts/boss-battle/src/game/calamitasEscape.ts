@@ -4,21 +4,27 @@ import type { VictoryPortal } from "./victoryPortal";
 export type EscapePhase = "rising" | "escape" | "collapse" | "explosion" | "complete";
 export type CalamitasEscape = {
   phase: EscapePhase; elapsedMs: number; collapseMs: number; cutsceneMs: number; attempts: number;
-  departureX: number; departureY: number;
+  departureX: number; departureY: number; cameraX: number;
 };
 export type EscapePlatform = { id: string; x: number; y: number; w: number; h: number; solid: boolean; cracking: boolean };
 export const CALAMITAS_MAIN_PLATFORM = { x: 48, y: FLOOR_Y, w: CANVAS_W - 96, h: 20 };
 export const ESCAPE_RISE_MS = 2200;
 export const ESCAPE_CUTSCENE_MS = 3300;
-export const CALAMITAS_EXIT = { x: 95, feetY: 195 };
-const STEPS = [
-  { x: 350, y: 390, w: 150, h: 16 },
-  { x: 235, y: 325, w: 135, h: 16 },
-  { x: 130, y: 260, w: 135, h: 16 },
-  { x: 45, y: 195, w: 145, h: 18 },
-];
+export const CALAMITAS_EXIT = { x: -1072, feetY: FLOOR_Y };
+export const CALAMITAS_WORLD_LEFT = -1200;
+// A flat bridge extending LEFT from the large combat island. Order is from
+// the main platform toward the exit, matching both the rise and collapse wave.
+const STEPS = Array.from({ length: 6 }, (_, i) => ({ x: -152 - i * 200, y: FLOOR_Y, w: 160, h: 18 }));
+export function calamitasCameraTarget(playerX: number): number {
+  return Math.max(CALAMITAS_WORLD_LEFT, Math.min(0, playerX - CANVAS_W / 2));
+}
+export function calamitasOrbCenter(state: CalamitasEscape) {
+  // Tiny background parallax keeps the distant orb separate from the moving bridge.
+  return { x: CANVAS_W * 0.52 - state.cameraX * 0.025, y: CANVAS_H * 0.4 };
+}
+
 export function createCalamitasEscape(attempts = 0): CalamitasEscape {
-  return { phase: "rising", elapsedMs: 0, collapseMs: 0, cutsceneMs: 0, attempts, departureX: 0, departureY: 0 };
+  return { phase: "rising", elapsedMs: 0, collapseMs: 0, cutsceneMs: 0, attempts, departureX: 0, departureY: 0, cameraX: 0 };
 }
 export function advanceCalamitasEscape(state: CalamitasEscape, elapsedMs: number, playerX: number, playerFeet: number) {
   const delta = Math.max(0, Math.min(100, elapsedMs));
@@ -29,9 +35,11 @@ export function advanceCalamitasEscape(state: CalamitasEscape, elapsedMs: number
     if (state.cutsceneMs >= ESCAPE_CUTSCENE_MS) state.phase = "complete";
     return;
   }
+  const cameraTarget = calamitasCameraTarget(playerX);
+  state.cameraX += (cameraTarget - state.cameraX) * (1 - Math.exp(-delta / 160));
   state.elapsedMs += delta;
   if (state.phase === "rising" && state.elapsedMs >= ESCAPE_RISE_MS) state.phase = "escape";
-  if (state.phase === "escape" && playerX < 260 && playerFeet < 315) state.phase = "collapse";
+  if (state.phase === "escape" && playerX < -650 && playerFeet < FLOOR_Y + 45) state.phase = "collapse";
   if (state.phase === "collapse") state.collapseMs += delta;
 }
 export function beginCalamitasExplosion(state: CalamitasEscape, x: number, y: number): boolean {
@@ -59,16 +67,58 @@ export function calamitasPlatforms(state: CalamitasEscape | null): EscapePlatfor
     return { ...p, id, y: p.y + 140 * fallTime + 280 * fallTime * fallTime,
       solid: !fallingNow, cracking: active && collapseMs >= fallAt - 500 && !fallingNow };
   };
-  const main = falling(CALAMITAS_MAIN_PLATFORM, "main", 800);
+  const main = falling(CALAMITAS_MAIN_PLATFORM, "main", 600);
   const steps = STEPS.map((p, i) => {
-    // The far-left exit landing rises first; the lower approach appears last.
-    const delay = (STEPS.length - 1 - i) * 400;
+    // The far-left exit landing rises first, then the level bridge fills in toward the island.
+    const delay = (STEPS.length - 1 - i) * 250;
     const t = Math.min(1, Math.max(0, (state.elapsedMs - delay) / 800));
     const rise = 1 - Math.pow(1 - t, 3);
-    const result = falling(p, `step-${i}`, [1800, 3200, 5000, Infinity][i]);
+    const result = falling(p, `step-${i}`, [1200, 1900, 2600, 3300, 4000, Infinity][i]);
     return { ...result, y: result.y + (CANVAS_H + 75 - p.y) * (1 - rise), solid: result.solid && t >= 1 };
   });
   return [main, ...steps];
+}
+export function drawCalamitasHorizon(ctx: CanvasRenderingContext2D, state: CalamitasEscape, frame: number) {
+  ctx.save();
+  const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+  sky.addColorStop(0, "#080414"); sky.addColorStop(0.55, "#250611"); sky.addColorStop(1, "#07020e");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  const intensity = calamitasInstability(state);
+  const center = calamitasOrbCenter(state);
+  const cx = center.x + Math.sin(frame * 0.71) * intensity * 4;
+  const cy = center.y + Math.cos(frame * 0.59) * intensity * 3;
+  const radius = (124 + intensity * 3) * (1 + Math.sin(frame * 0.095) * 0.025);
+  const haze = ctx.createRadialGradient(cx, cy, 70, cx, cy, 400);
+  haze.addColorStop(0, "rgba(255,70,100,.4)"); haze.addColorStop(0.5, "rgba(150,15,80,.17)"); haze.addColorStop(1, "rgba(60,0,30,0)");
+  ctx.fillStyle = haze; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  for (let i = 0; i < 70; i++) {
+    const x = ((i * 173 - state.cameraX * 0.015) % CANVAS_W + CANVAS_W) % CANVAS_W;
+    const y = i * 97 % CANVAS_H;
+    ctx.fillStyle = i % 3 ? "rgba(244,114,182,.2)" : "rgba(216,180,254,.3)";
+    ctx.fillRect(x, y, i % 5 ? 1 : 2, 2);
+  }
+  // A huge, sharply defined red rim and white-hot core, far behind the walkway.
+  ctx.shadowColor = "#fb3255"; ctx.shadowBlur = 28 + intensity * 14;
+  ctx.fillStyle = "#ef243c"; ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0; ctx.lineWidth = 5; ctx.strokeStyle = "#650b27"; ctx.stroke();
+  const core = ctx.createRadialGradient(cx - 14, cy - 18, 4, cx, cy, radius * 0.87);
+  core.addColorStop(0, "#fff"); core.addColorStop(0.68, "#fff5f5"); core.addColorStop(1, "#ffabb6");
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(cx, cy, radius * 0.83, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#ff899b"; ctx.lineWidth = 6; ctx.stroke();
+  for (let i = 0; i < 9; i++) {
+    const angle = i * Math.PI * 2 / 9 + frame * 0.004;
+    const reach = radius + 16 + intensity * (8 + Math.sin(frame * 0.1 + i) * 5);
+    ctx.strokeStyle = `rgba(255,100,160,${0.18 + intensity * 0.15})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    ctx.lineTo(cx + Math.cos(angle + 0.04) * reach, cy + Math.sin(angle + 0.04) * reach); ctx.stroke();
+  }
+  // Remote rock silhouettes reinforce the horizon without adding collision.
+  ctx.fillStyle = "rgba(30,10,40,.65)";
+  for (let i = 0; i < 7; i++) {
+    const x = i * 170 - (state.cameraX * 0.06 % 170), y = CANVAS_H - 48 + i % 3 * 15;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 80, y - 9); ctx.lineTo(x + 58, y + 17); ctx.lineTo(x + 23, y + 26); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
 }
 export function drawCalamitasPlatforms(ctx: CanvasRenderingContext2D, state: CalamitasEscape | null, frame: number) {
   ctx.save();
@@ -103,15 +153,15 @@ export function drawCalamitasEscapeOverlay(ctx: CanvasRenderingContext2D, state:
   ctx.save();
   if (state.phase !== "explosion" && state.phase !== "complete") {
     ctx.textAlign = "center"; ctx.font = "bold 17px monospace";
-    ctx.fillStyle = "rgba(5,0,12,.85)"; ctx.fillRect(170, 75, CANVAS_W - 340, 58);
+    ctx.fillStyle = "rgba(5,0,12,.85)"; ctx.fillRect(170, 18, CANVAS_W - 340, 58);
     ctx.fillStyle = state.phase === "collapse" ? "#fda4af" : "#fde68a";
-    ctx.fillText(state.phase === "rising" ? "THE CORE IS UNSTABLE — A PATH IS RISING!" : state.phase === "collapse" ? "THE PLATFORMS ARE FALLING — KEEP GOING!" : "ESCAPE UP THE LEFT SIDE!", CANVAS_W / 2, 98);
+    ctx.fillText(state.phase === "rising" ? "THE CORE IS UNSTABLE — A PATH IS RISING!" : state.phase === "collapse" ? "THE PLATFORMS ARE FALLING — KEEP GOING!" : "RUN LEFT ACROSS THE BRIDGE!", CANVAS_W / 2, 41);
     ctx.font = "12px monospace"; ctx.fillStyle = "#f8fafc";
-    ctx.fillText(state.attempts > 0 && state.phase === "rising" ? "The path reforms. Your victory is safe — try again." : `${jumpLabel}: Jump between platforms · Jump beside the exit to escape`, CANVAS_W / 2, 119);
+    ctx.fillText(state.attempts > 0 && state.phase === "rising" ? "The path reforms. Your victory is safe — try again." : `${jumpLabel}: Jump between platforms · Jump beside the exit to escape`, CANVAS_W / 2, 62);
     ctx.restore(); return;
   }
   const time = state.cutsceneMs;
-  const cx = CANVAS_W / 2, cy = CANVAS_H / 2 - 20;
+  const { x: cx, y: cy } = calamitasOrbCenter(state);
   // First, the player disappears into the exit; the core then detonates.
   if (time >= 750) {
     const progress = Math.min(1, (time - 750) / 1400);

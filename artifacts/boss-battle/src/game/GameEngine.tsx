@@ -1,4 +1,4 @@
-import { advanceCalamitasEscape, beginCalamitasExplosion, calamitasExitPortal, calamitasInstability, calamitasPlatforms, CALAMITAS_MAIN_PLATFORM, CALAMITAS_EXIT, createCalamitasEscape, drawCalamitasEscapeOverlay, drawCalamitasPlatforms, type CalamitasEscape } from "./calamitasEscape";
+import { advanceCalamitasEscape, beginCalamitasExplosion, calamitasExitPortal, calamitasInstability, calamitasPlatforms, CALAMITAS_MAIN_PLATFORM, CALAMITAS_EXIT, createCalamitasEscape, drawCalamitasEscapeOverlay, drawCalamitasPlatforms, drawCalamitasHorizon, CALAMITAS_WORLD_LEFT, type CalamitasEscape } from "./calamitasEscape";
 import { createVictoryPortal, drawVictoryPortal, enterVictoryPortal, nearVictoryPortal, portalDeparture, type VictoryPortal } from "./victoryPortal";
 import { useBattleController } from "./controller";
 import type { BattleResult } from "./battleProgress";
@@ -724,6 +724,7 @@ export default function GameEngine({
         ability: keyboard.ability || pad.ability,
       };
       const frame = frameRef.current;
+      const minPlayerX = calamitasEscapeRef.current ? CALAMITAS_WORLD_LEFT : 0;
       const moveX = keyboard.left || keyboard.right ? Number(keyboard.right) - Number(keyboard.left) : pad.moveX;
       const moveY = keyboard.up || keyboard.jump || keyboard.down ? Number(keyboard.down) - Number(keyboard.up || keyboard.jump) : pad.moveY || (pad.jump ? -1 : 0);
       if (dodgeCooldownRef.current > 0) dodgeCooldownRef.current--;
@@ -760,7 +761,7 @@ export default function GameEngine({
         else p.vel.y *= 0.88;
         if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
-        p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
+        p.pos.x = Math.max(minPlayerX, Math.min(CANVAS_W - p.w, p.pos.x));
         p.pos.y = Math.max(0, Math.min(CANVAS_H - p.h - 30, p.pos.y));
         p.onGround = false;
       } 
@@ -776,7 +777,7 @@ export default function GameEngine({
         p.vel.y += GRAVITY;
         if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
-        p.pos.x = Math.max(0, Math.min(CANVAS_W - p.w, p.pos.x));
+        p.pos.x = Math.max(minPlayerX, Math.min(CANVAS_W - p.w, p.pos.x));
         p.onGround = false;
         
         if (
@@ -2437,6 +2438,27 @@ else {
       const player = playerRef.current;
       const boss = bossRef.current;
       const frame = frameRef.current;
+      const escapeScene = calamitasEscapeRef.current;
+      if (escapeScene) {
+        drawCalamitasHorizon(ctx, escapeScene, frame);
+        ctx.save(); ctx.translate(-escapeScene.cameraX, 0);
+        drawCalamitasPlatforms(ctx, escapeScene, frame);
+        const cinematic = escapeScene.phase === "explosion" || escapeScene.phase === "complete";
+        ctx.save();
+        if (cinematic) ctx.globalAlpha = Math.max(0, 1 - escapeScene.cutsceneMs / 650);
+        drawPlayer(ctx, player, frame, activeWeaponRef.current, skin, swordSwingRef.current);
+        ctx.restore(); ctx.restore();
+        const portal = victoryPortalRef.current;
+        if (portal) {
+          const screenPortal = { ...portal, x: portal.x - escapeScene.cameraX };
+          if (screenPortal.x > -50 && screenPortal.x < CANVAS_W + 50) {
+            drawVictoryPortal(ctx, screenPortal, frame, !cinematic && nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+          }
+        }
+        drawCalamitasEscapeOverlay(ctx, escapeScene, frame, controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+        return;
+      }
+
 
      if (
        boss.def.id === "arceus" ||
