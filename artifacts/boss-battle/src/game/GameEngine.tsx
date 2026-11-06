@@ -2948,7 +2948,7 @@ if (!training && boss.hp <= 0 && boss.deathTimer > 0) {
     const floating = bossDef.arena === "ocean" || bossDef.id === "cateus" || bossDef.id === "arceus" ||
       ["cateus_sky", "arceus_heaven"].includes(bossDef.arena as string) || cheatSettings.flying;
     const destination = isBossRush ? (bossIndex + 1 < totalBosses ? "next" : "finish") : isEndless ? "next" : "exit";
-    victoryPortalRef.current = createVictoryPortal(bossDef.arena ?? "standard", floating, destination, bossDef.id);
+    victoryPortalRef.current = createVictoryPortal(bossDef.arena ?? "standard", floating, destination, bossDef.id, (boss.state.voidMiddlePlatformY as number | undefined) ?? PLATFORMS[1].y);
     // Require a fresh press; holding Jump through the kill must not skip the portal.
     portalJumpHeldRef.current = jumpDown;
     overlayRef.current = null;

@@ -23,11 +23,18 @@ export function portalThemeForBoss(bossId: string): PortalTheme {
   };
   return themes[bossId] ?? "standard";
 }
-export function createVictoryPortal(arena: string, floating: boolean, destination: VictoryPortal["destination"], bossId = ""): VictoryPortal {
+export function createVictoryPortal(arena: string, floating: boolean, destination: VictoryPortal["destination"], bossId = "", voidMiddlePlatformY = PLATFORMS[1].y): VictoryPortal {
   const theme = portalThemeForBoss(bossId);
-  // Every themed doorway uses the same reachable location and interaction as the ordinary exit.
-  if (arena === "void" && !floating) return { x: PLATFORMS[0].x + PLATFORMS[0].w / 2, feetY: PLATFORMS[0].y, destination, theme };
-  return { x: CANVAS_W - 65, feetY: floating ? CANVAS_H / 2 + 46 : FLOOR_Y, destination, theme };
+  const centered = ["sand_temple", "sky_temple", "ember_ascent", "void_ascent"].includes(theme);
+  const left = ["stone_dungeon", "hive", "web_cavern", "hell_gate", "machine_temple"].includes(theme);
+  const x = centered ? CANVAS_W / 2 : left ? 65 : CANVAS_W - 65;
+  // The defeated Void Leviathan leaves its middle platform at its last height.
+  // Use that surface for its centered ascent, rather than placing it over the abyss.
+  if (arena === "void" && !floating) {
+    if (centered) return { x, feetY: voidMiddlePlatformY, destination, theme };
+    return { x: PLATFORMS[0].x + PLATFORMS[0].w / 2, feetY: PLATFORMS[0].y, destination, theme };
+  }
+  return { x, feetY: floating ? CANVAS_H / 2 + 46 : FLOOR_Y, destination, theme };
 }
 export function nearVictoryPortal(portal: VictoryPortal, player: Pick<Player, "pos" | "w" | "h">): boolean {
   return Math.abs(player.pos.x + player.w / 2 - portal.x) <= 70 &&
@@ -81,7 +88,8 @@ export function drawVictoryPortal(ctx: CanvasRenderingContext2D, portal: Victory
   if (path) {
     for (let i = 0; i < 5; i++) {
       ctx.fillStyle = `rgba(253,230,138,${0.15 + i * 0.08})`;
-      ctx.fillRect(x - 145 + i * 25, floor - 4, 19, 5);
+      const pathX = x < CANVAS_W / 3 ? x + 145 - i * 25 : x - 145 + i * 25;
+      ctx.fillRect(pathX, floor - 4, 19, 5);
     }
   }
   // Luminous interior is shared; architecture, particles and departure vary by boss.
