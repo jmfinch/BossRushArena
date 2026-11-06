@@ -1,3 +1,4 @@
+import { createTempleEscape, advanceTempleEscape, enterTempleExit, drawTempleCorridor, drawTempleOverlay, drawPursuer, type TempleEscape } from "./obliteratorEscape";
 import { advanceCalamitasEscape, beginCalamitasExplosion, calamitasExitPortal, calamitasInstability, calamitasPlatforms, CALAMITAS_MAIN_PLATFORM, CALAMITAS_EXIT, createCalamitasEscape, drawCalamitasEscapeOverlay, drawCalamitasPlatforms, drawCalamitasHorizon, CALAMITAS_WORLD_LEFT, type CalamitasEscape } from "./calamitasEscape";
 import { createVictoryPortal, drawVictoryPortal, enterVictoryPortal, nearVictoryPortal, portalDeparture, type VictoryPortal } from "./victoryPortal";
 import { useBattleController } from "./controller";
@@ -338,6 +339,7 @@ export default function GameEngine({
   const boostRef = useRef({ elapsed: 0, next: BOOST_SPAWN_COOLDOWN_MS, count: 0, pickup: -1, powerUntil: 0, hasteUntil: 0, healUntil: 0 });
   const dummyDamage = useRef({ hits: 0, last: 0, total: 0 });
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(training ? null : { text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
+  const templeEscapeRef = useRef<TempleEscape | null>(null);
   const calamitasEscapeRef = useRef<CalamitasEscape | null>(null);
   const [escapeCutscene, setEscapeCutscene] = useState(false);
   const victoryPortalRef = useRef<VictoryPortal | null>(null);
@@ -726,7 +728,8 @@ export default function GameEngine({
         ability: keyboard.ability || pad.ability,
       };
       const frame = frameRef.current;
-      const minPlayerX = calamitasEscapeRef.current ? CALAMITAS_WORLD_LEFT : 0;
+      const minPlayerX = templeEscapeRef.current ? templeEscapeRef.current.exitX - 110 : calamitasEscapeRef.current ? CALAMITAS_WORLD_LEFT : 0;
+      const maxPlayerX = templeEscapeRef.current ? templeEscapeRef.current.startX + 150 : ARENA_W - p.w;
       const moveX = keyboard.left || keyboard.right ? Number(keyboard.right) - Number(keyboard.left) : pad.moveX;
       const moveY = keyboard.up || keyboard.jump || keyboard.down ? Number(keyboard.down) - Number(keyboard.up || keyboard.jump) : pad.moveY || (pad.jump ? -1 : 0);
       if (dodgeCooldownRef.current > 0) dodgeCooldownRef.current--;
@@ -763,7 +766,7 @@ export default function GameEngine({
         else p.vel.y *= 0.88;
         if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
-        p.pos.x = Math.max(minPlayerX, Math.min(ARENA_W - p.w, p.pos.x));
+        p.pos.x = Math.max(minPlayerX, Math.min(maxPlayerX, p.pos.x));
         p.pos.y = Math.max(0, Math.min(CANVAS_H - p.h - 30, p.pos.y));
         p.onGround = false;
       } 
@@ -779,7 +782,7 @@ export default function GameEngine({
         p.vel.y += GRAVITY;
         if (dodgeFramesRef.current > 0) { p.vel.x = p.facing * upgradedPlayerSpeed * 2.5; dodgeFramesRef.current--; }
         p.pos.x += p.vel.x; p.pos.y += p.vel.y;
-        p.pos.x = Math.max(minPlayerX, Math.min(ARENA_W - p.w, p.pos.x));
+        p.pos.x = Math.max(minPlayerX, Math.min(maxPlayerX, p.pos.x));
         p.onGround = false;
         
         if (
@@ -792,7 +795,7 @@ export default function GameEngine({
         }
 
         // Void's middle platform can move.
-        const collisionPlatforms =
+        const collisionPlatforms = templeEscapeRef.current ? [] :
           bossDef.id === "calamitas" ? calamitasPlatforms(calamitasEscapeRef.current).filter(platform => platform.solid) :
           bossDef.arena === "void"
             ? [
@@ -2441,6 +2444,31 @@ else {
       const player = playerRef.current;
       const boss = bossRef.current;
       const frame = frameRef.current;
+      const temple = templeEscapeRef.current;
+      if (temple) {
+        const cinematic = temple.phase === "intro" || temple.phase === "outro" || temple.phase === "complete";
+        drawTempleCorridor(ctx, temple, frame);
+        if (temple.phase === "intro") {
+          ctx.save(); ctx.translate(480, FLOOR_Y - 20); ctx.rotate(Math.PI / 2); ctx.scale(.6, .6);
+          boss.def.drawBoss(ctx, { ...boss, pos: { x: -boss.def.w / 2, y: -boss.def.h / 2 } }, frame); ctx.restore();
+          const stagedPlayer = { ...player, iframes: 0, pos: { x: 175, y: FLOOR_Y - player.h } };
+          drawPlayer(ctx, stagedPlayer, frame, activeWeaponRef.current, skin, 0);
+          if (temple.timer >= 1800) drawPursuer(ctx, 1080 - Math.min(1, (temple.timer - 1800) / 2000) * 430, FLOOR_Y, frame, temple.timer < 3800, temple.timer >= 9000);
+        } else if (cinematic) {
+          drawPursuer(ctx, 530, FLOOR_Y, frame, false, temple.timer >= 1800 && temple.timer < 4000);
+        } else {
+          ctx.save(); ctx.translate(-temple.cameraX, 0);
+          drawPursuer(ctx, temple.pursuerX, FLOOR_Y, frame, temple.phase === "chase");
+          drawPlayer(ctx, player, frame, activeWeaponRef.current, skin, 0); ctx.restore();
+          const portal = { x: temple.exitX - temple.cameraX, feetY: FLOOR_Y, theme: "machine_temple" as const, destination: "exit" as const };
+          if (portal.x > -80 && portal.x < CANVAS_W + 80) {
+            drawVictoryPortal(ctx, portal, frame, temple.phase === "exit" && Math.abs(player.pos.x - temple.exitX) < 75, controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+            if (temple.phase === "chase") { ctx.fillStyle = "#9affaf"; for (let i = -2; i <= 2; i++) ctx.fillRect(portal.x + i * 13, FLOOR_Y - 115, 4, 115); }
+          }
+        }
+        drawTempleOverlay(ctx, temple, controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+        return;
+      }
       const escapeScene = calamitasEscapeRef.current;
       if (escapeScene) {
         drawCalamitasHorizon(ctx, escapeScene, frame);
@@ -3007,7 +3035,34 @@ if (!training && boss.hp <= 0 && boss.deathTimer > 0) {
   if (boss.deathTimer >= Math.max(60, duration - 55) && !boss.state.deathVictoryCuePlayed) {
     boss.state.deathVictoryCuePlayed = true;
     overlayRef.current = { text: "BOSS DEFEATED!", sub: bossDef.id === "calamitas" ? "The chaos core is destabilizing…" : "A way forward is opening…", timer: 55 };
-    if (bossDef.id !== "calamitas") playVictory();
+    if (bossDef.id !== "calamitas" && bossDef.id !== "obliterator") playVictory();
+  }
+  if (bossDef.id === "obliterator" && boss.deathTimer >= duration) {
+    if (!templeEscapeRef.current) {
+      templeEscapeRef.current = createTempleEscape(player.pos.x);
+      player.vel.x = 0; player.vel.y = 0; player.pos.y = FLOOR_Y - player.h;
+      overlayRef.current = null; setEscapeCutscene(true);
+      portalJumpHeldRef.current = jumpDown;
+    }
+    const scene = templeEscapeRef.current;
+    const before = scene.phase;
+    if (scene.phase === "chase" || scene.phase === "exit") updatePlayer(true);
+    player.hp = victoryHpRef.current ?? player.hp; player.iframes = 0;
+    const caught = advanceTempleEscape(scene, elapsedFrameMs, player.pos.x);
+    if (caught) { player.pos.x = scene.startX; player.pos.y = FLOOR_Y - player.h; player.vel.x = 0; player.vel.y = 0; }
+    if (enterTempleExit(scene, player.pos.x + player.w / 2, player.pos.y + player.h, jumpDown, portalJumpHeldRef.current)) { player.vel.x = 0; player.vel.y = 0; }
+    const cinematic = scene.phase === "intro" || scene.phase === "outro" || scene.phase === "complete";
+    if (scene.phase !== before) setEscapeCutscene(cinematic);
+    if (!cinematic) {
+      const target = Math.max(scene.exitX - 160, Math.min(scene.startX - 280, player.pos.x - CANVAS_W * .4));
+      scene.cameraX += (target - scene.cameraX) * (1 - Math.exp(-elapsedFrameMs / 120));
+    }
+    portalJumpHeldRef.current = jumpDown; draw();
+    if (scene.phase === "complete") {
+      doneRef.current = true; playVictory(); onHpUpdate?.(player.hp);
+      resultCallbackRef.current?.(finishedResultRef.current ?? battleResult(true)); onVictory(player.hp); return;
+    }
+    boss.deathTimer++; frameRef.current++; animRef.current = requestAnimationFrame(gameLoop); return;
   }
   if (bossDef.id === "calamitas" && boss.deathTimer >= duration) {
     if (!calamitasEscapeRef.current) {
