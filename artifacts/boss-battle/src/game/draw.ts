@@ -7721,10 +7721,11 @@ export function drawVoidBackground(
 export function drawChaosBackground(
   ctx: CanvasRenderingContext2D,
   frame: number,
-  phase2: boolean = false
+  phase2: boolean = false,
+  instability = 0
 ) {
-  const cx = CANVAS_W / 2;
-  const cy = CANVAS_H / 2 - 20;
+  const cx = CANVAS_W / 2 + Math.sin(frame * 0.71) * instability * 4;
+  const cy = CANVAS_H / 2 - 20 + Math.cos(frame * 0.59) * instability * 3;
   const orbPulse = 1 + Math.sin(frame * (phase2 ? 0.14 : 0.07)) * (phase2 ? 0.18 : 0.08);
 
   // ── Pure void background ───────────────────────────────────────────
@@ -7753,7 +7754,7 @@ export function drawChaosBackground(
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
   // ── Giant chaos orb ────────────────────────────────────────────────
-  const orbR = (phase2 ? 82 : 58) * orbPulse;
+  const orbR = (phase2 ? 82 : 58) * orbPulse * (1 + instability * 0.16);
   const orb = ctx.createRadialGradient(cx, cy, 6, cx, cy, orbR);
 
   orb.addColorStop(0, phase2 ? "rgba(255,245,245,0.98)" : "rgba(255,220,220,0.85)");
@@ -7763,7 +7764,7 @@ export function drawChaosBackground(
 
   ctx.fillStyle = orb;
   ctx.shadowColor = phase2 ? "#ff4d6d" : "#dc2626";
-  ctx.shadowBlur = phase2 ? 42 : 18;
+  ctx.shadowBlur = (phase2 ? 42 : 18) + instability * 20;
   ctx.beginPath();
   ctx.arc(cx, cy, orbR, 0, Math.PI * 2);
   ctx.fill();
@@ -7980,17 +7981,8 @@ export function drawChaosBackground(
 
   ctx.globalAlpha = 1;
 
-  // ── Ground ─────────────────────────────────────────────────────────
-  const ground = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_H);
-  ground.addColorStop(0, "#1a0000");
-  ground.addColorStop(0.5, "#120004");
-  ground.addColorStop(1, "#0a0000");
-  ctx.fillStyle = ground;
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, CANVAS_H - FLOOR_Y);
-
-  ctx.fillStyle = phase2 ? "#ef4444" : "#7f1d1d";
-  ctx.fillRect(0, FLOOR_Y, CANVAS_W, 3);
-
+  // The arena floor is a physical floating island drawn by GameEngine.
+  // Leave open void beneath it instead of painting ground to the canvas edge.
   ctx.restore();
 }
 

@@ -1,3 +1,4 @@
+import { advanceCalamitasEscape, beginCalamitasExplosion, calamitasExitPortal, calamitasInstability, calamitasPlatforms, CALAMITAS_MAIN_PLATFORM, CALAMITAS_EXIT, createCalamitasEscape, drawCalamitasEscapeOverlay, drawCalamitasPlatforms, type CalamitasEscape } from "./calamitasEscape";
 import { createVictoryPortal, drawVictoryPortal, enterVictoryPortal, nearVictoryPortal, portalDeparture, type VictoryPortal } from "./victoryPortal";
 import { useBattleController } from "./controller";
 import type { BattleResult } from "./battleProgress";
@@ -335,6 +336,8 @@ export default function GameEngine({
   const boostRef = useRef({ elapsed: 0, next: BOOST_SPAWN_COOLDOWN_MS, count: 0, pickup: -1, powerUntil: 0, hasteUntil: 0, healUntil: 0 });
   const dummyDamage = useRef({ hits: 0, last: 0, total: 0 });
   const overlayRef = useRef<{ text: string; sub: string; timer: number } | null>(training ? null : { text: bossDef.name.toUpperCase(), sub: bossDef.introText ?? bossDef.subtitle, timer: 150,});
+  const calamitasEscapeRef = useRef<CalamitasEscape | null>(null);
+  const [escapeCutscene, setEscapeCutscene] = useState(false);
   const victoryPortalRef = useRef<VictoryPortal | null>(null);
   const portalJourneyRef = useRef<{ frame: number; fromX: number; fromY: number } | null>(null);
   const portalJumpHeldRef = useRef(false);
@@ -777,7 +780,7 @@ export default function GameEngine({
         p.onGround = false;
         
         if (
-          bossDef.arena !== "void" &&
+          bossDef.arena !== "void" && bossDef.id !== "calamitas" &&
           p.pos.y + p.h >= FLOOR_Y
           ) {
             p.pos.y = FLOOR_Y - p.h;
@@ -787,6 +790,7 @@ export default function GameEngine({
 
         // Void's middle platform can move.
         const collisionPlatforms =
+          bossDef.id === "calamitas" ? calamitasPlatforms(calamitasEscapeRef.current).filter(platform => platform.solid) :
           bossDef.arena === "void"
             ? [
                 PLATFORMS[0],
@@ -818,7 +822,7 @@ export default function GameEngine({
 
         // ── FALLING INTO THE VOID ───────────────────────────────────────────
         if (
-          bossDef.arena === "void" &&
+          (bossDef.arena === "void" || (bossDef.id === "calamitas" && !calamitasEscapeRef.current)) &&
           p.pos.y > CANVAS_H
         ) {
           // Take 40 damage
@@ -828,7 +832,7 @@ export default function GameEngine({
           p.iframes = 60;
 
           // Put player back on LEFT platform
-          const leftPlatform = PLATFORMS[0];
+          const leftPlatform = bossDef.id === "calamitas" ? CALAMITAS_MAIN_PLATFORM : PLATFORMS[0];
 
           p.pos.x =
             leftPlatform.x +
@@ -2468,7 +2472,7 @@ else {
      else if (boss.def.arena === "hell_gate") drawHellGateBackground(ctx, frame);
      else if (boss.def.arena === "hell_throne") drawHellThroneBackground(ctx, frame);
      else if (boss.def.arena === "blizzard_peak") drawBlizzardPeakBackground(ctx,frame,boss.phase >= 1);
-     else if (boss.def.arena === "chaos") drawChaosBackground(ctx, frame, boss.phase >= 1);
+     else if (boss.def.arena === "chaos") drawChaosBackground(ctx, frame, boss.phase >= 1, calamitasInstability(calamitasEscapeRef.current));
      else if (boss.def.arena === "sky_palace_gate") drawSkyPalaceGateBackground(ctx, frame);
      else if (boss.def.arena === "sky_palace_interior") drawSkyPalaceInteriorBackground(ctx, frame);
      else if (boss.def.arena === "sky_palace_top") drawSkyPalaceTopBackground(ctx, frame);
@@ -2477,14 +2481,14 @@ else {
      else drawBackground(ctx, boss.def.bgGradient, frame);
 
       // Progressive visual damage to the arena as the fight gets worse.
-      drawArenaDestruction(
+      if (!calamitasEscapeRef.current) drawArenaDestruction(
         ctx,
         boss,
         frame
       );
 
       // Desperation aura / screen-edge pulse at <=20% HP.
-      drawBossDesperationEffects(
+      if (!calamitasEscapeRef.current) drawBossDesperationEffects(
         ctx,
         boss,
         frame
@@ -2496,7 +2500,10 @@ else {
         drawGlowingFloor(ctx, Math.max(0, Math.min(1, ft / 60)), frame);
       }
 
-      if (boss.def.arena === "void") {
+      if (boss.def.id === "calamitas") {
+  drawCalamitasPlatforms(ctx, calamitasEscapeRef.current, frame);
+}
+else if (boss.def.arena === "void") {
   drawVoidPlatforms(
     ctx,
     frame,
@@ -2513,7 +2520,7 @@ else if (
 }
 
  // Hazards draw ON TOP of the arena floor
- drawArenaHazards(ctx, boss, frame);
+ if (!calamitasEscapeRef.current) drawArenaHazards(ctx, boss, frame);
 
       // Draw hazards after the normal platforms/floor so quicksand, poison,
       // lava warnings, and Blizzard Peak's cave/whiteout stay clearly visible.
@@ -2771,7 +2778,7 @@ else if (
 
       // Boss-specific remains / scars left after the death cinematic.
       if (
-        boss.deathTimer > 0
+        boss.deathTimer > 0 && !calamitasEscapeRef.current
       ) {
         drawBossVictoryAftermath(
           ctx,
@@ -2788,7 +2795,7 @@ else if (
       for (const p of projectilesRef.current) drawProjectile(ctx, p, frame);
 
       const portal = victoryPortalRef.current;
-      if (portal) drawVictoryPortal(ctx, portal, frame, !portalJourneyRef.current && nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
+      if (portal) drawVictoryPortal(ctx, portal, frame, !portalJourneyRef.current && !["explosion", "complete"].includes(calamitasEscapeRef.current?.phase ?? "") && nearVictoryPortal(portal, player), controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
 
       // Player
       const journey = portalJourneyRef.current;
@@ -2798,6 +2805,10 @@ else if (
         const centerX = player.pos.x + player.w / 2, centerY = player.pos.y + player.h / 2;
         ctx.globalAlpha = pose.alpha;
         ctx.translate(centerX, centerY); ctx.scale(pose.scale, pose.scale); ctx.translate(-centerX, -centerY);
+      }
+      const escape = calamitasEscapeRef.current;
+      if (escape && (escape.phase === "explosion" || escape.phase === "complete")) {
+        ctx.globalAlpha *= Math.max(0, 1 - escape.cutsceneMs / 650);
       }
       drawPlayer(ctx, player, frame, activeWeaponRef.current, skin, swordSwingRef.current );
       ctx.restore();
@@ -2811,7 +2822,7 @@ else if (
       }
 
       // HUD
-      drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
+      if (!calamitasEscapeRef.current) drawHUD(ctx, player, boss, bossIndex, totalBosses, isBossRush);
       const boosts = boostRef.current;
       ctx.save();
       ctx.textAlign = "center";
@@ -2855,7 +2866,7 @@ else if (
         boosts.healUntil > boosts.elapsed ? "Health restored" : "",
       ].filter(Boolean).join("  •  ");
       ctx.fillStyle = "#fde68a";
-      if (active) ctx.fillText(active, CANVAS_W / 2, 68);
+      if (active && !calamitasEscapeRef.current) ctx.fillText(active, CANVAS_W / 2, 68);
       if (training) {
         const { hits, last, total } = dummyDamage.current;
         ctx.fillText(`Hits: ${hits}   Last hit: ${last}   Total damage: ${total}`, CANVAS_W / 2, 94);
@@ -2914,9 +2925,8 @@ else if (
       ctx.shadowBlur = 0;
       ctx.textAlign = "left";
       ctx.restore();
-
-     
-    
+      const escapeOverlay = calamitasEscapeRef.current;
+      if (escapeOverlay) drawCalamitasEscapeOverlay(ctx, escapeOverlay, frame, controller.connected ? "A" : isTouchDevice ? "JUMP" : kl(keybindsRef.current.jump));
     }
 
     function gameLoop() {
@@ -2941,8 +2951,57 @@ if (!training && boss.hp <= 0 && boss.deathTimer > 0) {
   const jumpDown = keysRef.current.jump || controller.input.current.confirm;
   if (boss.deathTimer >= Math.max(60, duration - 55) && !boss.state.deathVictoryCuePlayed) {
     boss.state.deathVictoryCuePlayed = true;
-    overlayRef.current = { text: "BOSS DEFEATED!", sub: "A way forward is opening…", timer: 55 };
-    playVictory();
+    overlayRef.current = { text: "BOSS DEFEATED!", sub: bossDef.id === "calamitas" ? "The chaos core is destabilizing…" : "A way forward is opening…", timer: 55 };
+    if (bossDef.id !== "calamitas") playVictory();
+  }
+  if (bossDef.id === "calamitas" && boss.deathTimer >= duration) {
+    if (!calamitasEscapeRef.current) {
+      calamitasEscapeRef.current = createCalamitasEscape();
+      portalJumpHeldRef.current = jumpDown;
+      overlayRef.current = null;
+    }
+    const escape = calamitasEscapeRef.current;
+    advanceCalamitasEscape(escape, elapsedFrameMs, player.pos.x + player.w / 2, player.pos.y + player.h);
+    if (escape.phase !== "rising" && !victoryPortalRef.current) {
+      const destination = isBossRush ? (bossIndex + 1 < totalBosses ? "next" : "finish") : isEndless ? "next" : "exit";
+      victoryPortalRef.current = calamitasExitPortal(destination);
+      portalJumpHeldRef.current = jumpDown;
+    }
+    const exit = victoryPortalRef.current;
+    if (exit && enterVictoryPortal(exit, player, jumpDown, portalJumpHeldRef.current) &&
+        beginCalamitasExplosion(escape, player.pos.x + player.w / 2, player.pos.y + player.h / 2)) {
+      setEscapeCutscene(true);
+      player.vel.x = 0; player.vel.y = 0;
+      playBossHit();
+    }
+    if (escape.phase === "explosion" || escape.phase === "complete") {
+      const progress = Math.min(1, escape.cutsceneMs / 650);
+      player.pos.x = escape.departureX + (CALAMITAS_EXIT.x - escape.departureX) * progress - player.w / 2;
+      player.pos.y = escape.departureY + (CALAMITAS_EXIT.feetY - 46 - escape.departureY) * progress - player.h / 2;
+    } else {
+      updatePlayer(true);
+      if (player.pos.y > CANVAS_H + 75) {
+        // A missed jump retries only the escape, preserving the earned boss clear.
+        calamitasEscapeRef.current = createCalamitasEscape(escape.attempts + 1);
+        victoryPortalRef.current = null;
+        player.pos.x = CANVAS_W / 2 - player.w / 2;
+        player.pos.y = FLOOR_Y - player.h;
+        player.vel.x = 0; player.vel.y = 0; player.onGround = true;
+      }
+    }
+    portalJumpHeldRef.current = jumpDown;
+    draw();
+    if (escape.phase === "complete") {
+      doneRef.current = true;
+      playVictory();
+      onHpUpdate?.(player.hp);
+      resultCallbackRef.current?.(finishedResultRef.current ?? battleResult(true));
+      onVictory(player.hp);
+      return;
+    }
+    boss.deathTimer++; frameRef.current++;
+    animRef.current = requestAnimationFrame(gameLoop);
+    return;
   }
   if (boss.deathTimer >= duration && !victoryPortalRef.current) {
     const floating = bossDef.arena === "ocean" || bossDef.id === "cateus" || bossDef.id === "arceus" ||
@@ -3570,6 +3629,7 @@ draw();
       ) {
         finishedResultRef.current = battleResult(true);
         victoryHpRef.current = player.hp;
+        if (bossDef.id === "calamitas") boostRef.current.pickup = -1;
         portalJumpHeldRef.current = keysRef.current.jump || controller.input.current.confirm;
         boss.deathTimer = 1;
 
@@ -3678,7 +3738,7 @@ draw();
         tabIndex={0}
       />
 
-      {controller.connected && !paused && (
+      {controller.connected && !paused && !escapeCutscene && (
         <div style={{ position: "absolute", bottom: "max(8px, env(safe-area-inset-bottom))", right: "max(8px, env(safe-area-inset-right))", textAlign: "right", pointerEvents: "none", color: "#e0e7ff", background: "rgba(0,0,0,.65)", padding: "4px 8px", borderRadius: 6, fontSize: "clamp(9px, 1.4vw, 12px)", maxWidth: "80%" }}>
           {weaponLabel} · LS: Move · RS: Aim · A: Jump · X / RT: Attack · Y / LT: Ability · B: Dodge · LB / RB: Weapon · Menu: Pause
         </div>
@@ -3686,6 +3746,7 @@ draw();
 
       {/* ── Mobile controls ─────────────────────────────────────────────────── */}
       {isTouchDevice &&
+        !escapeCutscene &&
         !paused &&
         !showRotateHint && (
           <div
