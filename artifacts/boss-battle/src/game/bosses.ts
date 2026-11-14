@@ -625,7 +625,7 @@ export const shadowGolem: BossDefinition = {
 };
 
 // ─────────────────────────────────────────────
-// THE FROST TITAN
+// FROSTBANE, THE FROST TITAN
 // ─────────────────────────────────────────────
 const frostTitanDraw = (ctx: CanvasRenderingContext2D, boss: BossState, frame: number) => {
   const { pos, def } = boss;
@@ -1174,9 +1174,9 @@ const leviDrawBoss = (
 
 export const voidLeviathan: BossDefinition = {
   id: "void_leviathan",
-  name: "The Void Leviathan",
-  subtitle: "End of All Things",
-  lore: "A cosmic entity that consumes entire dimensions. The final challenge — defeat it to end the nightmare.",
+  name: "Equinox",
+  subtitle: "Leviathan of the Void",
+  lore: "A cosmic entity that consumes entire worlds. It opens rifts to the Void.",
   introText: "You leap into the void, and when you land, a dark monster rises from the darkness.",
   maxHp: 1800,
   w: 90, h: 90,
