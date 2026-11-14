@@ -1,4 +1,5 @@
 import { CANVAS_W, CANVAS_H, FLOOR_Y } from './constants';
+import { TEMPLE_HORDE, templeMinionPosition } from "./templeHorde";
 export const PURSUIT_MS = 20000;
 export const PURSUER_INTRO_MS = 12500;
 export const PURSUER_OUTRO_MS = 8500;
@@ -6,7 +7,7 @@ export type TempleEscape = { phase: 'intro' | 'chase' | 'exit' | 'outro' | 'comp
 export function createTempleEscape(startX: number): TempleEscape {
   return { phase: 'intro', timer: 0, startX, exitX: startX - 4200, pursuerX: startX + 440, cameraX: 0, attempts: 0 };
 }
-export function advanceTempleEscape(s: TempleEscape, ms: number, playerX: number): boolean {
+export function advanceTempleEscape(s: TempleEscape, ms: number, playerX: number, playerY = FLOOR_Y - 40, playerHeight = 40, frame = 0): boolean {
   const dt = Math.max(0, Math.min(100, ms));
   if (s.phase === 'complete') return false;
   s.timer += dt;
@@ -18,7 +19,12 @@ export function advanceTempleEscape(s: TempleEscape, ms: number, playerX: number
     const ward = playerX <= s.exitX + 130;
     s.pursuerX -= (235 + Math.max(0, s.pursuerX - playerX - 500) * .5) * dt / 1000;
     if (ward) s.pursuerX = Math.max(s.pursuerX, s.exitX + 235);
-    if (!ward && s.pursuerX - playerX < 62) {
+    const touchedMinion = dt > 0 && !ward && TEMPLE_HORDE.some((minion, index) => {
+      const p = templeMinionPosition(minion, index, s.pursuerX, frame);
+      const height = minion.kind === "eye" ? 28 : minion.kind === "drifter" ? 30 : 103;
+      return Math.abs(p.x - playerX) < 28 && playerY < p.y + 8 && playerY + playerHeight > p.y - height;
+    });
+    if (!ward && dt > 0 && (s.pursuerX - playerX < 62 || touchedMinion)) {
       s.timer = 0; s.pursuerX = s.startX + 440; s.attempts++; return true;
     }
   }

@@ -1,3 +1,4 @@
+import { drawTempleHorde } from "./templeHorde";
 import { createTempleEscape, advanceTempleEscape, enterTempleExit, drawTempleCorridor, drawTempleOverlay, drawPursuer, type TempleEscape } from "./obliteratorEscape";
 import { advanceCalamitasEscape, beginCalamitasExplosion, calamitasExitPortal, calamitasInstability, calamitasPlatforms, CALAMITAS_MAIN_PLATFORM, CALAMITAS_EXIT, createCalamitasEscape, drawCalamitasEscapeOverlay, drawCalamitasPlatforms, drawCalamitasHorizon, CALAMITAS_WORLD_LEFT, type CalamitasEscape } from "./calamitasEscape";
 import { createVictoryPortal, drawVictoryPortal, enterVictoryPortal, nearVictoryPortal, portalDeparture, type VictoryPortal } from "./victoryPortal";
@@ -2453,11 +2454,17 @@ else {
           boss.def.drawBoss(ctx, { ...boss, pos: { x: -boss.def.w / 2, y: -boss.def.h / 2 } }, frame); ctx.restore();
           const stagedPlayer = { ...player, iframes: 0, pos: { x: 175, y: FLOOR_Y - player.h } };
           drawPlayer(ctx, stagedPlayer, frame, activeWeaponRef.current, skin, 0);
-          if (temple.timer >= 1800) drawPursuer(ctx, 1080 - Math.min(1, (temple.timer - 1800) / 2000) * 430, FLOOR_Y, frame, temple.timer < 3800, temple.timer >= 9000);
+          if (temple.timer >= 1800) {
+            const leaderX = 1080 - Math.min(1, (temple.timer - 1800) / 2000) * 430;
+            drawTempleHorde(ctx, leaderX, frame, temple.timer < 3800);
+            drawPursuer(ctx, leaderX, FLOOR_Y, frame, temple.timer < 3800, temple.timer >= 9000);
+          }
         } else if (cinematic) {
+          drawTempleHorde(ctx, 530, frame, false);
           drawPursuer(ctx, 530, FLOOR_Y, frame, false, temple.timer >= 1800 && temple.timer < 4000);
         } else {
           ctx.save(); ctx.translate(-temple.cameraX, 0);
+          drawTempleHorde(ctx, temple.pursuerX, frame, temple.phase === "chase");
           drawPursuer(ctx, temple.pursuerX, FLOOR_Y, frame, temple.phase === "chase");
           drawPlayer(ctx, player, frame, activeWeaponRef.current, skin, 0); ctx.restore();
           const portal = { x: temple.exitX - temple.cameraX, feetY: FLOOR_Y, theme: "machine_temple" as const, destination: "exit" as const };
@@ -3048,7 +3055,7 @@ if (!training && boss.hp <= 0 && boss.deathTimer > 0) {
     const before = scene.phase;
     if (scene.phase === "chase" || scene.phase === "exit") updatePlayer(true);
     player.hp = victoryHpRef.current ?? player.hp; player.iframes = 0;
-    const caught = advanceTempleEscape(scene, elapsedFrameMs, player.pos.x);
+    const caught = advanceTempleEscape(scene, elapsedFrameMs, player.pos.x, player.pos.y, player.h, frame);
     if (caught) { player.pos.x = scene.startX; player.pos.y = FLOOR_Y - player.h; player.vel.x = 0; player.vel.y = 0; }
     if (enterTempleExit(scene, player.pos.x + player.w / 2, player.pos.y + player.h, jumpDown, portalJumpHeldRef.current)) { player.vel.x = 0; player.vel.y = 0; }
     const cinematic = scene.phase === "intro" || scene.phase === "outro" || scene.phase === "complete";
