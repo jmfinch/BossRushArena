@@ -1,0 +1,48 @@
+name: Build and deploy Boss Rush Arena
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: boss-rush-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PORT: '4173'
+      BASE_PATH: /BossRushArena/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Remove Windows-only direct dependencies from CI checkout
+        run: |
+          node -e 'const fs=require("fs");const p=require("./package.json");for(const k of Object.keys(p.devDependencies))if(k.includes("win32"))delete p.devDependencies[k];fs.writeFileSync("package.json",JSON.stringify(p,null,2))'
+      - run: pnpm install --no-frozen-lockfile --filter @workspace/boss-battle...
+      - run: pnpm --filter @workspace/boss-battle run typecheck
+      - name: Run game tests
+        run: pnpm dlx tsx@4.21.0 --test artifacts/boss-battle/src/game/*.test.ts
+      - run: pnpm --filter @workspace/boss-battle run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: artifacts/boss-battle/dist/public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
